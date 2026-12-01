@@ -978,11 +978,12 @@ test('month filtering uses Taipei dates and updates both visible photos and navi
   assert.equal(content.querySelectorAll('img').length, 1);
   assert.equal(document.querySelector('#count-all').textContent, '2');
   assert.equal(document.querySelector('#count-candidate').textContent, '1');
-  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['最新貼文', '2026 年 11 月']);
+  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月']);
+  assert.equal(document.querySelector('#month-nav').children[0].href, '#featured-reel');
   date.value = '2';
   date.dispatch('change');
   assert.equal(content.querySelectorAll('img').length, 2);
-  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['最新貼文', '2026 年 11 月', '2026 年 10 月']);
+  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月', '2026 年 10 月']);
 });
 
 test('unprocessed photos stay out of candidates but remain available for inspection', async () => {

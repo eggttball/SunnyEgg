@@ -182,9 +182,14 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
         return json(res, 200, data);
       }
       let base, requested;
-      const frontend = { '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css', '/admin-auth.css': 'admin-auth.css', '/app.js': 'app.js' };
+      const frontend = {
+        '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css',
+        '/admin-auth.css': 'admin-auth.css', '/app.js': 'app.js',
+      };
       if (Object.hasOwn(frontend, pathname)) {
         base = resolve(canonicalRoot, 'public'); requested = frontend[pathname];
+      } else if (pathname === '/videos/reel-preview-1100691782286606.png') {
+        base = resolve(canonicalRoot, 'data/videos'); requested = 'reel-preview-1100691782286606.png';
       } else if (pathname.startsWith('/media/')) {
         base = resolve(canonicalRoot, 'data/media'); requested = pathname.slice(7);
       } else if (pathname.startsWith('/clips/')) {

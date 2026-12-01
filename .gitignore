@@ -11,6 +11,9 @@ __pycache__/
 
 # Personal media, reference photos, browser profile, and processing state
 /data/*
+!/data/videos/
+/data/videos/*
+!/data/videos/reel-preview-1100691782286606.png
 !/data/media/
 /data/media/*
 !/data/media/.gitkeep

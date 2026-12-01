@@ -21,10 +21,11 @@ class Response extends Writable {
 
 async function fixture(t, manifest = { version: 1, posts: [], fetchStatus: { state: 'blocked' } }) {
   const root = await mkdtemp(join(tmpdir(), 'sunnyegg-server-'));
-  for (const dir of ['public', 'data/media/post1', 'data/clips', 'data/reference-child']) {
+  for (const dir of ['public', 'data/videos', 'data/media/post1', 'data/clips', 'data/reference-child']) {
     await mkdir(join(root, dir), { recursive: true });
   }
   await writeFile(join(root, 'public/index.html'), '<!doctype html><title>SunnyEgg test</title>');
+  await writeFile(join(root, 'data/videos/reel-preview-1100691782286606.png'), 'preview image');
   await writeFile(join(root, 'data/manifest.json'), JSON.stringify(manifest));
   await writeFile(join(root, 'data/media/post1/test.mp4'), Buffer.from('0123456789'));
   await writeFile(join(root, 'data/reference-child/child.jpg'), Buffer.from('private reference'));
@@ -70,6 +71,15 @@ test('page responses block all frames and media players while keeping scripts an
     assert.deepEqual(directives.get(type), ["'self'"]);
   }
   assert.deepEqual(directives.get('frame-ancestors'), ["'none'"]);
+});
+
+test('featured Reel screenshot is served from the videos folder as a local PNG', async t => {
+  const request = await fixture(t);
+  const response = await request('/videos/reel-preview-1100691782286606.png');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(await response.text(), 'preview image');
+  assert.equal((await request('/videos/other.png')).status, 404);
 });
 
 test('video range requests return exact bytes and content range', async t => {

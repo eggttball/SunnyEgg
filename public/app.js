@@ -577,6 +577,7 @@ function updateMonthNavigation(entries) {
     link.href = `#${targetId}`;
     ui.monthNav.append(link);
   };
+  addLink("影片回顧", "featured-reel");
   addLink("最新貼文", latestPost ? "latest-post" : "gallery");
   const firstPostByMonth = new Map();
   for (const { post } of entries) {
