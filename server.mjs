@@ -188,8 +188,11 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
       };
       if (Object.hasOwn(frontend, pathname)) {
         base = resolve(canonicalRoot, 'public'); requested = frontend[pathname];
-      } else if (pathname === '/videos/reel-preview-1100691782286606.png') {
-        base = resolve(canonicalRoot, 'data/videos'); requested = 'reel-preview-1100691782286606.png';
+      } else if ([
+        '/videos/reel-preview-1100691782286606.png',
+        '/videos/reel-preview-1339876351195289.png',
+      ].includes(pathname)) {
+        base = resolve(canonicalRoot, 'data/videos'); requested = pathname.slice('/videos/'.length);
       } else if (pathname.startsWith('/media/')) {
         base = resolve(canonicalRoot, 'data/media'); requested = pathname.slice(7);
       } else if (pathname.startsWith('/clips/')) {

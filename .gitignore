@@ -14,6 +14,7 @@ __pycache__/
 !/data/videos/
 /data/videos/*
 !/data/videos/reel-preview-1100691782286606.png
+!/data/videos/reel-preview-1339876351195289.png
 !/data/media/
 /data/media/*
 !/data/media/.gitkeep

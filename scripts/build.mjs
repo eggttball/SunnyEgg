@@ -11,5 +11,6 @@ for (const file of ['index.html', 'styles.css', 'admin-auth.css']) {
 }
 await mkdir(resolve(dist, 'videos'), { recursive: true });
 await copyFile(resolve(root, 'data/videos/reel-preview-1100691782286606.png'), resolve(dist, 'videos/reel-preview-1100691782286606.png'));
+await copyFile(resolve(root, 'data/videos/reel-preview-1339876351195289.png'), resolve(dist, 'videos/reel-preview-1339876351195289.png'));
 await build({ absWorkingDir: root, entryPoints: ['scripts/cloud-entry.js'], outfile: 'dist/app.js', bundle: true, minify: true, target: ['es2020'], format: 'iife', legalComments: 'none' });
 console.log('Firebase Hosting 網頁已建立於 dist/。');

@@ -26,6 +26,7 @@ async function fixture(t, manifest = { version: 1, posts: [], fetchStatus: { sta
   }
   await writeFile(join(root, 'public/index.html'), '<!doctype html><title>SunnyEgg test</title>');
   await writeFile(join(root, 'data/videos/reel-preview-1100691782286606.png'), 'preview image');
+  await writeFile(join(root, 'data/videos/reel-preview-1339876351195289.png'), 'second preview image');
   await writeFile(join(root, 'data/manifest.json'), JSON.stringify(manifest));
   await writeFile(join(root, 'data/media/post1/test.mp4'), Buffer.from('0123456789'));
   await writeFile(join(root, 'data/reference-child/child.jpg'), Buffer.from('private reference'));
@@ -75,10 +76,15 @@ test('page responses block all frames and media players while keeping scripts an
 
 test('featured Reel screenshot is served from the videos folder as a local PNG', async t => {
   const request = await fixture(t);
-  const response = await request('/videos/reel-preview-1100691782286606.png');
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'image/png');
-  assert.equal(await response.text(), 'preview image');
+  for (const [filename, expectedBody] of [
+    ['reel-preview-1100691782286606.png', 'preview image'],
+    ['reel-preview-1339876351195289.png', 'second preview image'],
+  ]) {
+    const response = await request(`/videos/${filename}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    assert.equal(await response.text(), expectedBody);
+  }
   assert.equal((await request('/videos/other.png')).status, 404);
 });
 
