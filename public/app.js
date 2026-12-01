@@ -836,6 +836,9 @@ async function loadGallery() {
     if (requestId === galleryRequestId) {
       ui.refresh.disabled = false;
       ui.content.setAttribute("aria-busy", "false");
+      if (window.location.hash === "#featured-reel") {
+        document.querySelector("#featured-reel").scrollIntoView({ behavior: "instant", block: "start" });
+      }
     }
   }
 }

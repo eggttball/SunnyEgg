@@ -138,6 +138,8 @@ async function runApp(posts, extra = {}, manual = {}) {
     querySelector: selector => initialNodes.find(node => matches(node, selector)) || null,
     querySelectorAll: selector => selector === '[data-filter]' ? filters : initialNodes.filter(node => matches(node, selector)),
   };
+  const featuredReel = document.querySelector('#featured-reel');
+  featuredReel.scrollIntoView = options => { featuredReel.scrollIntoViewOptions = options; };
   document.querySelector('#date-filter').value = 'all';
   const requests = [];
   const requestDetails = [];
@@ -155,7 +157,7 @@ async function runApp(posts, extra = {}, manual = {}) {
     request: (url, init) => context.fetch(url, init) } : undefined;
   const context = vm.createContext({
     document, URL, URLSearchParams, Intl, AbortController, window: {
-      addEventListener: () => {}, location: { search: manual.search || '' },
+      addEventListener: () => {}, location: { search: manual.search || '', hash: manual.hash || '' },
       matchMedia: () => ({ matches: false }), setTimeout: setTimer, clearTimeout: id => timers.delete(id),
       ...(cloud ? { SunnyEggCloud: cloud } : {}),
     },
@@ -984,6 +986,12 @@ test('month filtering uses Taipei dates and updates both visible photos and navi
   date.dispatch('change');
   assert.equal(content.querySelectorAll('img').length, 2);
   assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月', '2026 年 10 月']);
+});
+
+test('direct featured Reel links are restored after gallery content loads', async () => {
+  const { document } = await runApp([photoPost(['candidate'])], {}, { hash: '#featured-reel' });
+  assert.equal(document.querySelector('#featured-reel').scrollIntoViewOptions.behavior, 'instant');
+  assert.equal(document.querySelector('#featured-reel').scrollIntoViewOptions.block, 'start');
 });
 
 test('unprocessed photos stay out of candidates but remain available for inspection', async () => {
