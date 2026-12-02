@@ -308,7 +308,7 @@ h1::after{content:"";display:block;width:61px;height:4px;margin-top:17px;border-
 .status-banner,.error-banner{border-radius:12px;box-shadow:0 4px 12px rgba(72,65,39,.035)}
 .empty-state{border-color:#dfe5d8;border-radius:18px;background:linear-gradient(135deg,#fffdf7,#f1f5ed)}
 .empty-state .button{border-color:#e0c765;border-radius:999px;background:#f1d978;color:#354a37}
-.main-footer{padding:23px 0 30px;border-top:1px solid #dfe5d8;color:#677a6b;font-size:9px}
+.main-footer{justify-content:flex-end;padding:23px 0 30px;border-top:1px solid #dfe5d8;color:#677a6b;font-size:9px}
 .back-to-top{padding:8px 12px;border:1px solid #dce4d8;border-radius:999px;color:#42684f;background:#fffdf8;transition:background .18s ease,transform .18s ease}
 .back-to-top:hover{background:#edf3e9;text-decoration:none;transform:translateY(-1px)}
 button:focus-visible,a:focus-visible,select:focus-visible{outline-color:#9a7924;outline-offset:3px}
