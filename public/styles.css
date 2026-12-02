@@ -413,6 +413,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline-color:#9a7924;
 }
 .featured-reel{margin:48px 0 34px}
 .featured-reel-heading{margin-bottom:13px}
+.featured-reel-month{margin:0 0 10px;color:var(--muted);font-size:12px;font-weight:600}
 .featured-reel-grid{display:flex;flex-wrap:wrap;gap:18px}
 .featured-reel-link{display:block;width:min(100%,240px);overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--paper);text-decoration:none;transition:border-color .18s ease,transform .18s ease}
 .featured-reel-link:hover{border-color:#b9cbbd;transform:translateY(-2px)}
