@@ -6,7 +6,7 @@
 
 本機 worker 使用原有 Chromium 登入與 Python 模型抓取、辨識照片。只有入選、手動加入且未排除的照片，才會寫入私人 `eggttball/SunnyEggMedia`。GitHub Actions 從私人 repo 取出目前仍入選的檔案，複製到 Firebase Hosting。Firestore 紀錄只在部署成功後公開，因此不會先顯示尚未部署的照片。
 
-若照片已在媒體 repo、Firestore 狀態仍為 `staged`（等待部署），worker 會重新觸發部署 workflow，即使重試沒有產生新的 Git commit；工作完成訊息不代表 Hosting 已完成發布。
+照片 repo 的 `photos/**` 或 `manifest.json` 有新 commit 時，GitHub push workflow 會觸發網站部署。worker 重試已推送但仍為 `staged`（等待部署）的資料時，不會再次手動觸發 workflow，避免同一批照片重複部署；若自動通知失敗，可從 SunnyEggMedia 的 Actions 手動執行 `Update SunnyEgg website` workflow。
 
 私人 repo 是照片的來源儲存位置；Firebase Hosting 上的複本公開供網站訪客查看。參考照片、人臉特徵、未入選照片、Facebook 登入設定檔及私鑰都留在本機，不能放到兩個 repo。
 
