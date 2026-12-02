@@ -199,6 +199,7 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
         '/videos/reel-preview-3297682083753020.png',
         '/videos/reel-preview-1805823967431898.png',
         '/videos/reel-preview-1080426524382290.png',
+        '/videos/reel-preview-1552014866672668.png',
       ].includes(pathname)) {
         base = resolve(canonicalRoot, 'data/videos'); requested = pathname.slice('/videos/'.length);
       } else if (pathname.startsWith('/media/')) {
