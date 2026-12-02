@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { ACCESS_DURATION_MS, ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
 
 const appSource = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
 const indexSource = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -168,6 +169,7 @@ async function runApp(posts, extra = {}, manual = {}) {
   const timers = new Map();
   const animationFrames = [];
   let timerId = 0;
+  let accessGranted = manual.accessGranted ?? true;
   const setTimer = (callback, delay) => { const id = ++timerId; timers.set(id, { callback, delay }); return id; };
   let status = manual.initialStatus || manualStatus('idle');
   let nextResponse = { ok: true, json: async () => ({
@@ -175,14 +177,25 @@ async function runApp(posts, extra = {}, manual = {}) {
     reference: { count: 7, directory: 'data/reference-child', supportedExtensions: ['.jpg'] }, ...extra,
   }) };
   let authListener = null;
+  const windowListeners = new Map();
+  const window = {
+    addEventListener: (name, listener) => {
+      const listeners = windowListeners.get(name) || [];
+      listeners.push(listener);
+      windowListeners.set(name, listeners);
+    },
+    dispatchEvent: event => { for (const listener of windowListeners.get(event.type) || []) listener(event); },
+    location: { search: manual.search || '', hash: manual.hash || '', href: 'http://localhost/', origin: 'http://localhost' },
+    matchMedia: () => ({ matches: false }), setTimeout: setTimer, clearTimeout: id => timers.delete(id),
+  };
   const cloud = manual.cloud ? { onGalleryChange: () => {}, subscribe: listener => { authListener = listener; listener(false); },
     request: (url, init) => context.fetch(url, init) } : undefined;
+  if (cloud) {
+    window.SunnyEggAccess = { isGranted: () => accessGranted };
+    window.SunnyEggCloud = cloud;
+  }
   const context = vm.createContext({
-    document, URL, URLSearchParams, Intl, AbortController, window: {
-      addEventListener: () => {}, location: { search: manual.search || '', hash: manual.hash || '', href: 'http://localhost/', origin: 'http://localhost' },
-      matchMedia: () => ({ matches: false }), setTimeout: setTimer, clearTimeout: id => timers.delete(id),
-      ...(cloud ? { SunnyEggCloud: cloud } : {}),
-    },
+    document, URL, URLSearchParams, Intl, AbortController, window,
     requestAnimationFrame: callback => animationFrames.push(callback),
     setTimeout: setTimer,
     clearTimeout: id => timers.delete(id),
@@ -220,6 +233,11 @@ async function runApp(posts, extra = {}, manual = {}) {
       flushAnimationFrame: () => animationFrames.shift()?.(),
     },
     timers,
+    grantAccess: async () => {
+      accessGranted = true;
+      window.dispatchEvent({ type: 'sunnyegg-access-granted' });
+      await tick();
+    },
     authorize: async allowed => { authListener(allowed); await tick(); },
     galleryPostIds: () => Array.from(vm.runInContext('gallery.posts.map(post => post.id)', context)),
     setManualStatus: value => { status = value; },
@@ -239,6 +257,29 @@ async function runApp(posts, extra = {}, manual = {}) {
     },
     failNextFetch: () => { nextResponse = { ok: false, status: 500, json: async () => ({ error: '相簿資料讀取失敗' }) }; } };
 }
+
+test('shared access session uses a 30-day expiry and rejects expired or invalid dates', () => {
+  const now = 1_800_000_000_000;
+  const expiresAt = createAccessExpiry(now);
+  assert.equal(expiresAt, now + ACCESS_DURATION_MS);
+  assert.equal(getAccessExpiry({ getItem: key => key === ACCESS_EXPIRY_KEY ? String(expiresAt) : null }, expiresAt - 1), expiresAt);
+  assert.equal(getAccessExpiry({ getItem: () => String(expiresAt) }, expiresAt), null);
+  assert.equal(getAccessExpiry({ getItem: () => 'invalid' }, now), null);
+  assert.equal(getAccessExpiry({ getItem: () => null }, now), null);
+});
+
+test('hosted gallery remains gated and does not request photos until access is granted', async () => {
+  const app = await runApp([photoPost(['candidate'])], {}, { cloud: true, accessGranted: false });
+  assert.equal(app.document.querySelector('#page-top').hidden, true);
+  assert.equal(app.document.querySelector('#access-gate').hidden, false);
+  assert.equal(app.requests.includes('/api/gallery'), false);
+
+  await app.grantAccess();
+  assert.equal(app.document.querySelector('#page-top').hidden, false);
+  assert.equal(app.document.querySelector('#access-gate').hidden, true);
+  assert.equal(app.requests.filter(url => url === '/api/gallery').length, 1);
+  assert.equal(app.content.querySelectorAll('img').length, 1);
+});
 
 test('hosted ctrl=1 keeps controls hidden and never initializes control APIs before administrator sign-in', async () => {
   const app = await runApp([photoPost(['candidate'])], {}, { search: '?ctrl=1', cloud: true });

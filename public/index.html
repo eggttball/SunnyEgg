@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f8f6ef">
+    <meta name="robots" content="noindex, nofollow">
     <title>荷包蛋｜孩子的日常小集</title>
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/admin-auth.css">
@@ -11,8 +12,21 @@
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <a class="skip-link" href="#gallery">跳到日常相簿</a>
-    <div id="page-top" class="app-shell">
+    <section id="access-gate" class="access-gate" aria-labelledby="access-title">
+      <form id="access-form" class="access-card">
+        <span class="access-eyebrow">SUNNYEGG PRIVATE ALBUM</span>
+        <h1 id="access-title">相簿登入</h1>
+        <p>請使用共用帳號登入。登入後，此瀏覽器可瀏覽 30 天。</p>
+        <label for="access-email">電子郵件</label>
+        <input id="access-email" name="email" type="email" autocomplete="username" required>
+        <label for="access-password">密碼</label>
+        <input id="access-password" name="password" type="password" autocomplete="current-password" required>
+        <button id="access-submit" class="button" type="submit">登入相簿</button>
+        <p id="access-status" class="access-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <div id="page-top" class="app-shell" hidden>
+      <a class="skip-link" href="#gallery">跳到日常相簿</a>
       <aside class="sidebar" aria-label="主要導覽">
         <a class="brand" href="/" aria-label="荷包蛋 首頁"><span class="egg-mark" aria-hidden="true">●</span><span>荷包蛋<small>把成長，好好收藏。</small></span></a>
         <nav id="month-nav" class="month-nav" aria-label="影片快速導覽、最新貼文與年月導覽"></nav>

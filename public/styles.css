@@ -439,3 +439,15 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline-color:#9a7924;
 @container featured-reel (max-width:620px){.featured-reel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container featured-reel (max-width:430px){.featured-reel-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.featured-reel-link,.featured-reel-image img{transition:none}.featured-reel-link:hover{transform:none}.featured-reel-link:hover .featured-reel-image img{transform:none}}
+.access-gate{display:grid;min-height:100vh;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#f4f3e7,#f8f6ef 65%)}
+.access-card{display:grid;gap:12px;width:min(100%,410px);padding:30px;border:1px solid #dfe4d8;border-radius:20px;background:#fffefa;box-shadow:0 20px 55px rgba(41,61,47,.1)}
+.access-eyebrow{color:#718064;font-size:9px;font-weight:650;letter-spacing:1.8px}
+.access-card h1{margin:0;color:#294537;font-size:27px}
+.access-card>p{margin:0 0 7px;color:var(--muted);font-size:12px;line-height:1.8}
+.access-card label{margin-top:4px;color:#425b49;font-size:11px;font-weight:600}
+.access-card input{width:100%;min-height:43px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fffefa;color:var(--ink);font:inherit;font-size:13px}
+.access-card input:focus-visible{outline:3px solid #ad8225;outline-offset:3px}
+.access-card .button{min-height:44px;margin-top:8px;border-color:#365e49;background:#365e49;color:#fff}
+.access-card .button:hover{background:#294b3c}
+.access-card .access-status{min-height:20px;margin:0;color:#984929;font-size:11px}
+@media(max-width:480px){.access-gate{padding:18px}.access-card{padding:24px 20px;border-radius:17px}}

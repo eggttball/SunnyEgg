@@ -1,9 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { getFirestore, collection, doc, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { browserDatabase } from '../cloud/browser-firestore.js';
 import { FirestoreRepository } from '../cloud/repository.mjs';
 import { publicGallery, isAdministrator } from '../cloud/gallery.mjs';
+import { ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
 import { createOptions, validateRange, normalizePostUrl, photoIdFromUrl, validateFeedback } from '../cloud/validation.mjs';
 
 const app = initializeApp({
@@ -15,11 +16,18 @@ const auth = getAuth(app), db = getFirestore(app), repository = new FirestoreRep
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 const listeners = new Set(), galleryListeners = new Set();
-let allowed = false, sequence = 0, stopGallery = () => {}, stopControl = () => {}, stopApproval = () => {};
+let allowed = false, accessGranted = false, accessLoginPending = false, accessTimer = null;
+let sequence = 0, stopGallery = () => {}, stopControl = () => {}, stopApproval = () => {};
 const controlsRequested = new URLSearchParams(window.location.search).get('ctrl') === '1';
 const panel = document.querySelector('#admin-auth'), message = document.querySelector('#admin-auth-message');
 const login = document.querySelector('#admin-sign-in'), logout = document.querySelector('#admin-sign-out');
+const accessGate = document.querySelector('#access-gate'), accessForm = document.querySelector('#access-form');
+const accessEmail = document.querySelector('#access-email'), accessPassword = document.querySelector('#access-password');
+const accessSubmit = document.querySelector('#access-submit'), accessStatus = document.querySelector('#access-status');
+const page = document.querySelector('#page-top');
 panel.hidden = !controlsRequested;
+page.hidden = true;
+accessGate.hidden = false;
 const approval = document.createElement('section');
 approval.className = 'daily-approval'; approval.hidden = true;
 approval.setAttribute('aria-live', 'polite');
@@ -35,6 +43,35 @@ function watchGallery() {
     if (first) { first = false; return; }
     galleryListeners.forEach(fn => fn());
   }, () => {});
+}
+function showAccessGate(status = '') {
+  accessGranted = false;
+  clearTimeout(accessTimer);
+  accessTimer = null;
+  stopGallery();
+  stopGallery = () => {};
+  page.hidden = true;
+  accessGate.hidden = false;
+  accessStatus.textContent = status;
+}
+function grantAccess(expiresAt) {
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || !auth.currentUser) return showAccessGate('登入期限已到，請重新登入。');
+  const newlyGranted = !accessGranted;
+  clearTimeout(accessTimer);
+  accessGranted = true;
+  accessGate.hidden = true;
+  page.hidden = false;
+  accessStatus.textContent = '';
+  if (newlyGranted) window.dispatchEvent(new Event('sunnyegg-access-granted'));
+  watchGallery();
+  const remaining = expiresAt - Date.now();
+  accessTimer = setTimeout(() => {
+    if (Date.now() < expiresAt) return grantAccess(expiresAt);
+    let storageError = false;
+    try { window.localStorage.removeItem(ACCESS_EXPIRY_KEY); } catch { storageError = true; }
+    showAccessGate(storageError ? '登入已到期；請清除網站儲存資料後重新登入。' : '登入期限已到，請重新登入。');
+    signOut(auth).catch(() => { accessStatus.textContent = '登入期限已到，請重新整理頁面後重新登入。'; });
+  }, Math.min(remaining, 24 * 60 * 60 * 1000));
 }
 function watchApproval() {
   stopControl(); stopApproval(); approval.hidden = true;
@@ -64,9 +101,11 @@ window.SunnyEggCloud = {
     const path = new URL(url, window.location.origin).pathname, method = init.method || 'GET';
     try {
       if (path === '/api/gallery' && method === 'GET') {
+        if (!accessGranted || !auth.currentUser) return response({ error: '請先登入相簿。' }, 401);
         const rows = (await getDocs(photosQuery(allowed && controlsRequested))).docs.map(row => ({ ...row.data(), key: row.id }));
         return response(publicGallery(rows, { admin: allowed && controlsRequested }));
       }
+      if (!accessGranted || !auth.currentUser) return response({ error: '請先登入相簿。' }, 401);
       if (!allowed || !auth.currentUser || !controlsRequested) return response({ error: '請先登入管理員帳號。' }, 403);
       if (method === 'GET') {
         if (path === '/api/manual-fetch/options') return response(createOptions());
@@ -94,6 +133,35 @@ window.SunnyEggCloud = {
     }
   },
 };
+window.SunnyEggAccess = { isGranted: () => accessGranted };
+accessForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (accessSubmit.disabled) return;
+  accessSubmit.disabled = true;
+  accessStatus.textContent = '正在登入…';
+  accessLoginPending = true;
+  try {
+    await signInWithEmailAndPassword(auth, accessEmail.value.trim(), accessPassword.value);
+  } catch {
+    accessLoginPending = false;
+    accessStatus.textContent = '登入失敗，請確認共用帳號與密碼。';
+    accessSubmit.disabled = false;
+    return;
+  }
+  accessLoginPending = false;
+  const expiresAt = createAccessExpiry();
+  try { window.localStorage.setItem(ACCESS_EXPIRY_KEY, String(expiresAt)); }
+  catch {
+    try { await signOut(auth); }
+    catch { accessStatus.textContent = '無法儲存登入期限，也無法結束登入；請重新整理後再試。'; accessSubmit.disabled = false; return; }
+    accessStatus.textContent = '無法記住登入狀態；請允許此網站使用瀏覽器儲存空間後重試。';
+    accessSubmit.disabled = false;
+    return;
+  }
+  grantAccess(expiresAt);
+  accessPassword.value = '';
+  accessSubmit.disabled = false;
+});
 login.addEventListener('click', async () => {
   login.disabled = true;
   try { await signInWithPopup(auth, provider); }
@@ -101,11 +169,31 @@ login.addEventListener('click', async () => {
   finally { login.disabled = false; }
 });
 logout.addEventListener('click', () => { void signOut(auth); });
-watchGallery();
+onAuthStateChanged(auth, user => {
+  if (accessLoginPending && user) return;
+  let expiresAt;
+  try { expiresAt = getAccessExpiry(window.localStorage); }
+  catch {
+    showAccessGate('無法讀取登入期限；請確認瀏覽器儲存空間已啟用。');
+    return;
+  }
+  if (!user) {
+    showAccessGate(accessStatus.textContent);
+    return;
+  }
+  if (expiresAt === null) {
+    let storageError = false;
+    try { window.localStorage.removeItem(ACCESS_EXPIRY_KEY); } catch { storageError = true; }
+    showAccessGate(storageError ? '登入已到期；請清除網站儲存資料後重新登入。' : '登入期限已到，請重新登入。');
+    signOut(auth).catch(() => { accessStatus.textContent = '登入期限已到，請重新整理頁面後重新登入。'; });
+    return;
+  }
+  grantAccess(expiresAt);
+}, () => showAccessGate('目前無法確認登入狀態，請重新整理頁面後再試。'));
 if (controlsRequested) onAuthStateChanged(auth, async user => {
   const current = ++sequence; notify(false); watchApproval();
   logout.hidden = !user; message.textContent = user ? '正在確認管理員權限…' : '請使用管理員 Google 帳號登入。';
-  if (!user) { watchGallery(); return; }
+  if (!user) { if (accessGranted) watchGallery(); return; }
   try {
     const result = await user.getIdTokenResult();
     if (current !== sequence) return;
@@ -113,6 +201,6 @@ if (controlsRequested) onAuthStateChanged(auth, async user => {
     // A real protected read confirms the deployed rules, beyond the UI check.
     await repository.workerOnline();
     if (current !== sequence) return;
-    message.textContent = `已登入：${user.email}`; notify(true); watchGallery(); watchApproval();
-  } catch { if (current === sequence) { message.textContent = '此帳號沒有管理員權限，或 Firestore 尚未設定完成。'; watchGallery(); } }
+    message.textContent = `已登入：${user.email}`; notify(true); if (accessGranted) watchGallery(); watchApproval();
+  } catch { if (current === sequence) { message.textContent = '此帳號沒有管理員權限，或 Firestore 尚未設定完成。'; if (accessGranted) watchGallery(); } }
 });

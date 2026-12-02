@@ -52,6 +52,21 @@ let manualPhotoBusy = false;
 let manualPhotoPollTimer = null;
 const cloud = window.SunnyEggCloud;
 const controlRequested = new URLSearchParams(window.location.search).get("ctrl") === "1";
+const appShell = document.querySelector("#page-top");
+const accessGate = document.querySelector("#access-gate");
+if (!cloud) {
+  appShell.hidden = false;
+  accessGate.hidden = true;
+} else {
+  const accessGranted = window.SunnyEggAccess?.isGranted() === true;
+  appShell.hidden = !accessGranted;
+  accessGate.hidden = accessGranted;
+  window.addEventListener("sunnyegg-access-granted", () => {
+    appShell.hidden = false;
+    accessGate.hidden = true;
+    loadGallery();
+  });
+}
 let controlMode = controlRequested && !cloud;
 document.querySelectorAll("[data-control-only]").forEach(node => { node.hidden = !controlMode; });
 const feedbackBusy = new Set();
@@ -918,6 +933,7 @@ async function downloadAllImages() {
 }
 
 async function loadGallery() {
+  if (cloud && window.SunnyEggAccess?.isGranted() !== true) return;
   const requestId = ++galleryRequestId;
   ui.refresh.disabled = true;
   ui.content.setAttribute("aria-busy", "true");
@@ -1310,7 +1326,7 @@ ui.fetchPreset.addEventListener("change", selectFetchPreset);
 ui.fetchForm.addEventListener("submit", submitManualFetch);
 ui.manualPostForm.addEventListener("submit", submitManualPost);
 ui.manualPhotoForm.addEventListener("submit", submitManualPhoto);
-loadGallery();
+if (!cloud || window.SunnyEggAccess?.isGranted() === true) loadGallery();
 if (!cloud) { initializeManualFetch(); initializeManualPhoto(); }
 else {
   ui.refresh.textContent = "↻ 重新讀取相簿";
@@ -1323,6 +1339,6 @@ else {
     manualOptions = null; manualRun = null;
     setManualBusy(true); setManualPhotoBusy(!controlMode);
     if (controlMode) { initializeManualFetch(); initializeManualPhoto(); }
-    loadGallery();
+    if (window.SunnyEggAccess?.isGranted() === true) loadGallery();
   });
 }
