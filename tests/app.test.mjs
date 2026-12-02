@@ -269,10 +269,10 @@ test('shared access session uses a 30-day expiry and rejects expired or invalid 
   assert.equal(getAccessExpiry({ getItem: () => null }, now), null);
 });
 
-test('access gate displays the fixed account and only asks for its password', () => {
-  assert.match(indexSource, /登入帳號<\/span><strong>sunnyegg\.viewer@gmail\.com<\/strong>/);
-  assert.match(indexSource, /id="access-password"[^>]*type="password"/);
-  assert.doesNotMatch(indexSource, /id="access-email"|type="email"/);
+test('access gate hides the fixed account and only asks for its password', () => {
+  const form = indexSource.match(/<form id="access-form"[^>]*>[\s\S]*?<\/form>/)?.[0] || '';
+  assert.match(form, /id="access-password"[^>]*type="password"/);
+  assert.doesNotMatch(form, /sunnyegg\.viewer@gmail\.com|登入帳號|name="email"|type="email"/);
 });
 
 test('hosted gallery remains gated and does not request photos until access is granted', async () => {
