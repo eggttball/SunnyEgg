@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url)), dist = resolve(root, 'dist');
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
-for (const file of ['index.html', 'styles.css', 'admin-auth.css']) {
+for (const file of ['index.html', 'styles.css', 'admin-auth.css', 'archive.js']) {
   await copyFile(resolve(root, 'public', file), resolve(dist, file));
 }
 await mkdir(resolve(dist, 'videos'), { recursive: true });

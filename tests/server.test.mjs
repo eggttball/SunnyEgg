@@ -25,6 +25,7 @@ async function fixture(t, manifest = { version: 1, posts: [], fetchStatus: { sta
     await mkdir(join(root, dir), { recursive: true });
   }
   await writeFile(join(root, 'public/index.html'), '<!doctype html><title>SunnyEgg test</title>');
+  await writeFile(join(root, 'public/archive.js'), 'window.SunnyEggArchive = {};');
   await writeFile(join(root, 'data/videos/reel-preview-1100691782286606.png'), 'preview image');
   await writeFile(join(root, 'data/videos/reel-preview-1339876351195289.png'), 'second preview image');
   await writeFile(join(root, 'data/videos/reel-preview-1773163440377825.png'), 'third preview image');
@@ -96,6 +97,9 @@ test('gallery API counts references without exposing their names or bytes', asyn
 
 test('page responses block all frames and media players while keeping scripts and requests local', async t => {
   const request = await fixture(t);
+  const archive = await request('/archive.js');
+  assert.equal(archive.status, 200);
+  assert.match(await archive.text(), /SunnyEggArchive/);
   const response = await request('/');
   const directives = new Map(response.headers.get('content-security-policy').split(';').map(part => {
     const [name, ...sources] = part.trim().split(/\s+/);

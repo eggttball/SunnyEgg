@@ -8,6 +8,8 @@ const ui = {
   schedule: document.querySelector("#schedule-summary"),
   error: document.querySelector("#api-error"),
   refresh: document.querySelector("#refresh"),
+  download: document.querySelector("#download-all"),
+  downloadStatus: document.querySelector("#download-all-status"),
   date: document.querySelector("#date-filter"),
   monthNav: document.querySelector("#month-nav"),
   fetchForm: document.querySelector("#manual-fetch-form"),
@@ -801,6 +803,93 @@ function updateMetadata() {
   if (source) { source.id = "source-page"; document.querySelector("#source-page").replaceWith(source); }
 }
 
+function archiveSegment(value, fallback) {
+  const safe = String(value || "").normalize("NFKC").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 100);
+  return safe || fallback;
+}
+
+function downloadableImages() {
+  const files = [], paths = new Set(), names = new Set();
+  const add = (url, name) => {
+    const extensionStart = name.lastIndexOf(".");
+    const directoryStart = name.lastIndexOf("/");
+    const stem = extensionStart > directoryStart ? name.slice(0, extensionStart) : name;
+    const extension = extensionStart > directoryStart ? name.slice(extensionStart) : "";
+    let uniqueName = name, suffix = 2;
+    while (names.has(uniqueName)) uniqueName = `${stem}-${suffix++}${extension}`;
+    names.add(uniqueName);
+    files.push({ url, name: uniqueName });
+  };
+  for (const post of gallery.posts) {
+    const date = /^\d{4}-\d{2}-\d{2}/.exec(post.publishedAt || "")?.[0] || "未分類日期";
+    for (const asset of Array.isArray(post.assets) ? post.assets : []) {
+      if (asset?.type !== "image" || asset.userExcluded === true || typeof asset.path !== "string") continue;
+      const url = mediaUrl(asset.path);
+      if (!url || paths.has(url)) continue;
+      paths.add(url);
+      const filename = archiveSegment(asset.path.split("/").at(-1), `${asset.id || "image"}.jpg`);
+      add(url, `日常相簿/${date}_${archiveSegment(post.id, "貼文")}/${filename}`);
+    }
+  }
+  document.querySelectorAll("#featured-reel img[src]").forEach(image => {
+    const parsed = new URL(image.getAttribute("src"), window.location.href);
+    if (parsed.origin !== window.location.origin || !/^\/videos\/reel-preview-\d+\.png$/.test(parsed.pathname) || paths.has(parsed.pathname)) return;
+    paths.add(parsed.pathname);
+    add(parsed.pathname, `影片預覽/${parsed.pathname.split("/").at(-1)}`);
+  });
+  return files;
+}
+
+async function downloadAllImages() {
+  if (!gallery || ui.download.disabled) return;
+  const files = downloadableImages();
+  if (!files.length) {
+    ui.downloadStatus.hidden = false;
+    ui.downloadStatus.textContent = "目前沒有可下載的圖片。";
+    return;
+  }
+  ui.download.disabled = true;
+  ui.downloadStatus.hidden = false;
+  ui.downloadStatus.textContent = `正在準備 ${files.length} 張圖片…`;
+  try {
+    const entries = new Array(files.length);
+    let next = 0, completed = 0, failure = null;
+    const worker = async () => {
+      while (!failure) {
+        const index = next++;
+        if (index >= files.length) return;
+        const file = files[index];
+        try {
+          const response = await fetch(file.url, { cache: "no-store" });
+          if (!response.ok) throw new Error(`${file.name}（HTTP ${response.status}）`);
+          entries[index] = { name: file.name, data: new Uint8Array(await response.arrayBuffer()) };
+          completed++;
+          ui.downloadStatus.textContent = `正在下載並壓縮圖片 ${completed}/${files.length}…`;
+        } catch (error) {
+          failure = error;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, files.length) }, worker));
+    if (failure) throw failure;
+    ui.downloadStatus.textContent = `正在建立 ${files.length} 張圖片的 ZIP 壓縮檔…`;
+    const archive = await window.SunnyEggArchive.createZip(entries);
+    const url = URL.createObjectURL(archive);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `我在小鹿的每一天-${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    ui.downloadStatus.textContent = `完成，已打包下載 ${files.length} 張圖片。`;
+  } catch (error) {
+    ui.downloadStatus.textContent = `下載失敗：${error instanceof Error ? error.message : "圖片壓縮未完成，請稍後重試。"}`;
+  } finally {
+    ui.download.disabled = false;
+  }
+}
+
 async function loadGallery() {
   const requestId = ++galleryRequestId;
   ui.refresh.disabled = true;
@@ -1184,6 +1273,7 @@ async function submitManualPhoto(event) {
 document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => { setFilter(button.dataset.filter); render(); }));
 ui.date.addEventListener("change", render);
 ui.refresh.addEventListener("click", loadGallery);
+ui.download.addEventListener("click", downloadAllImages);
 ui.fetchPreset.addEventListener("change", selectFetchPreset);
 [ui.fetchStart, ui.fetchEnd].forEach(input => input.addEventListener("change", () => {
   if (manualBusy) return;

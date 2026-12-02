@@ -184,7 +184,7 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
       let base, requested;
       const frontend = {
         '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css',
-        '/admin-auth.css': 'admin-auth.css', '/app.js': 'app.js',
+        '/admin-auth.css': 'admin-auth.css', '/app.js': 'app.js', '/archive.js': 'archive.js',
       };
       if (Object.hasOwn(frontend, pathname)) {
         base = resolve(canonicalRoot, 'public'); requested = frontend[pathname];
