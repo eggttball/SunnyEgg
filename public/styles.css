@@ -421,7 +421,9 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline-color:#9a7924;
 .featured-reel-image img{display:block;width:100%;height:auto;transition:transform .2s ease}
 .featured-reel-link:hover .featured-reel-image img{transform:scale(1.02)}
 .featured-reel-play{position:absolute;top:50%;left:50%;display:grid;width:48px;height:48px;place-items:center;padding-left:3px;transform:translate(-50%,-50%);border:1px solid #ffffffb8;border-radius:50%;background:#243323b8;color:#fff;font-size:17px}
-.featured-reel-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;color:var(--muted);font-size:10px}
-.featured-reel-caption>span:first-child{color:var(--ink);font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
-.featured-reel-caption>span+span{color:var(--green)}
+.featured-reel-caption{display:grid;gap:7px;padding:10px 12px;color:var(--muted);font-size:10px}
+.featured-reel-date{font-size:10px}
+.featured-reel-details{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.featured-reel-duration{color:var(--ink);font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+.featured-reel-watch{color:var(--green)}
 @media(prefers-reduced-motion:reduce){.featured-reel-link,.featured-reel-image img{transition:none}.featured-reel-link:hover{transform:none}.featured-reel-link:hover .featured-reel-image img{transform:none}}
