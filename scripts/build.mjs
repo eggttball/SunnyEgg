@@ -44,5 +44,6 @@ await copyFile(resolve(root, 'data/videos/reel-preview-5180221248871622.png'), r
 await copyFile(resolve(root, 'data/videos/reel-preview-1112992241636644.png'), resolve(dist, 'videos/reel-preview-1112992241636644.png'));
 await copyFile(resolve(root, 'data/videos/reel-preview-1116863057605773.png'), resolve(dist, 'videos/reel-preview-1116863057605773.png'));
 await copyFile(resolve(root, 'data/videos/reel-preview-1936482447517855.png'), resolve(dist, 'videos/reel-preview-1936482447517855.png'));
+await copyFile(resolve(root, 'data/videos/reel-preview-1137963219040427.png'), resolve(dist, 'videos/reel-preview-1137963219040427.png'));
 await build({ absWorkingDir: root, entryPoints: ['scripts/cloud-entry.js'], outfile: 'dist/app.js', bundle: true, minify: true, target: ['es2020'], format: 'iife', legalComments: 'none' });
 console.log('Firebase Hosting 網頁已建立於 dist/。');
