@@ -56,6 +56,7 @@ async function fixture(t, manifest = { version: 1, posts: [], fetchStatus: { sta
   await writeFile(join(root, 'data/videos/reel-preview-2313281846123054.png'), 'twenty-ninth preview image');
   await writeFile(join(root, 'data/videos/reel-preview-28764713579817150.png'), 'thirtieth preview image');
   await writeFile(join(root, 'data/videos/reel-preview-5180221248871622.png'), 'thirty-first preview image');
+  await writeFile(join(root, 'data/videos/reel-preview-1112992241636644.png'), 'thirty-second preview image');
   await writeFile(join(root, 'data/manifest.json'), JSON.stringify(manifest));
   await writeFile(join(root, 'data/media/post1/test.mp4'), Buffer.from('0123456789'));
   await writeFile(join(root, 'data/reference-child/child.jpg'), Buffer.from('private reference'));
@@ -137,6 +138,7 @@ test('featured Reel screenshot is served from the videos folder as a local PNG',
     ['reel-preview-2313281846123054.png', 'twenty-ninth preview image'],
     ['reel-preview-28764713579817150.png', 'thirtieth preview image'],
     ['reel-preview-5180221248871622.png', 'thirty-first preview image'],
+    ['reel-preview-1112992241636644.png', 'thirty-second preview image'],
   ]) {
     const response = await request(`/videos/${filename}`);
     assert.equal(response.status, 200);
