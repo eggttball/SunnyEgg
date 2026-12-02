@@ -44,10 +44,12 @@ class Node {
   replaceChildren(...nodes) { this.children = nodes; this.text = ''; }
   replaceWith(_) {}
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
   addEventListener(name, listener) { (this.events[name] ||= []).push(listener); }
   removeEventListener(name, listener) { this.events[name] = (this.events[name] || []).filter(item => item !== listener); }
   click() { for (const listener of this.events.click || []) listener(); }
   dispatch(name) { for (const listener of [...(this.events[name] || [])]) listener({ preventDefault() {} }); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   querySelectorAll(selector) {
     const matches = node => selector.startsWith('.')
       ? node.className.split(' ').includes(selector.slice(1))
@@ -130,13 +132,33 @@ async function runApp(posts, extra = {}, manual = {}) {
     return node;
   });
   const filters = initialNodes.filter(node => node.dataset.filter);
+  const reels = (manual.reels || []).map(({ id, date }) => {
+    const heading = new Node('h3'), grid = new Node('div'), link = new Node('a');
+    const time = new Node('time'), image = new Node('img');
+    heading.className = 'featured-reel-month';
+    grid.className = 'featured-reel-grid';
+    grid.previousElementSibling = heading;
+    link.className = 'featured-reel-link';
+    time.className = 'featured-reel-date';
+    time.setAttribute('datetime', date);
+    image.setAttribute('src', `/videos/reel-preview-${id}.png`);
+    link.querySelector = selector => selector.startsWith('time.') ? time : selector === 'img[src]' ? image : null;
+    grid.querySelectorAll = selector => selector === 'a.featured-reel-link' ? [link] : [];
+    return { heading, grid, link, time };
+  });
   const matches = (node, selector) => selector.startsWith('#') ? node.attributes.id === selector.slice(1)
     : selector.startsWith('.') ? node.className.split(' ').includes(selector.slice(1))
     : selector === '[data-control-only]' ? Object.hasOwn(node.attributes, 'data-control-only') : false;
   const document = {
     createElement: tag => new Node(tag),
     querySelector: selector => initialNodes.find(node => matches(node, selector)) || null,
-    querySelectorAll: selector => selector === '[data-filter]' ? filters : initialNodes.filter(node => matches(node, selector)),
+    querySelectorAll: selector => {
+      if (selector === '[data-filter]') return filters;
+      if (selector === '#featured-reel time.featured-reel-date[datetime]') return reels.map(reel => reel.time);
+      if (selector === '#featured-reel .featured-reel-grid') return reels.map(reel => reel.grid);
+      if (selector === '#featured-reel a.featured-reel-link') return reels.map(reel => reel.link);
+      return initialNodes.filter(node => matches(node, selector));
+    },
   };
   const featuredReel = document.querySelector('#featured-reel');
   featuredReel.scrollIntoView = options => { featuredReel.scrollIntoViewOptions = options; };
@@ -157,7 +179,7 @@ async function runApp(posts, extra = {}, manual = {}) {
     request: (url, init) => context.fetch(url, init) } : undefined;
   const context = vm.createContext({
     document, URL, URLSearchParams, Intl, AbortController, window: {
-      addEventListener: () => {}, location: { search: manual.search || '', hash: manual.hash || '' },
+      addEventListener: () => {}, location: { search: manual.search || '', hash: manual.hash || '', href: 'http://localhost/', origin: 'http://localhost' },
       matchMedia: () => ({ matches: false }), setTimeout: setTimer, clearTimeout: id => timers.delete(id),
       ...(cloud ? { SunnyEggCloud: cloud } : {}),
     },
@@ -186,6 +208,8 @@ async function runApp(posts, extra = {}, manual = {}) {
   await tick();
   assert.equal(document.querySelector('#api-error').hidden, true, 'app initialized successfully');
   return { document, filters, requests, requestDetails, content: document.querySelector('#gallery-content'),
+    reels,
+    downloadableImages: () => vm.runInContext('downloadableImages()', context),
     slideshow: {
       next: document.querySelector('#photo-viewer-next'),
       autoplay: document.querySelector('#photo-viewer-autoplay'),
@@ -986,6 +1010,23 @@ test('month filtering uses Taipei dates and updates both visible photos and navi
   date.dispatch('change');
   assert.equal(content.querySelectorAll('img').length, 2);
   assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月', '2026 年 10 月']);
+});
+
+test('date filtering hides older Reels and limits the all-images ZIP file list to that range', async () => {
+  const app = await runApp([photoPost(['candidate'], { publishedAt: '2026-11-01T12:00:00Z' })], {}, {
+    reels: [{ id: '1112588391362246', date: '2026-08-15' }, { id: '1531912315651021', date: '2026-11-15' }],
+  });
+  const dateFilter = app.document.querySelector('#date-filter');
+  dateFilter.value = '1';
+  dateFilter.dispatch('change');
+  assert.equal(app.reels[0].link.hidden, true);
+  assert.equal(app.reels[0].grid.hidden, true);
+  assert.equal(app.reels[0].heading.hidden, true);
+  assert.equal(app.reels[1].link.hidden, false);
+  const files = app.downloadableImages();
+  assert.ok(files.some(file => file.name.startsWith('日常相簿/2026-11-')));
+  assert.ok(files.some(file => file.name === '影片預覽/reel-preview-1531912315651021.png'), JSON.stringify(files.map(file => file.name)));
+  assert.equal(files.some(file => file.name.includes('1112588391362246')), false);
 });
 
 test('direct featured Reel links are restored after gallery content loads', async () => {

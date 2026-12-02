@@ -629,8 +629,11 @@ function monthNumber(value) {
 }
 
 function monthsForFilter() {
-  const months = [...new Set(gallery.posts.filter(post => photos(post).length)
-    .map(post => dateKey(post.publishedAt)).filter(date => date !== "unknown").map(date => date.slice(0, 7)))].sort().reverse();
+  const postMonths = gallery.posts.filter(post => photos(post).length)
+    .map(post => dateKey(post.publishedAt)).filter(date => date !== "unknown").map(date => date.slice(0, 7));
+  const reelMonths = [...document.querySelectorAll("#featured-reel time.featured-reel-date[datetime]")]
+    .map(time => dateKey(time.getAttribute("datetime"))).filter(date => date !== "unknown").map(date => date.slice(0, 7));
+  const months = [...new Set([...postMonths, ...reelMonths])].sort().reverse();
   if (ui.date.value === "all") return new Set(months);
   const count = Number(ui.date.value);
   if (![1, 2, 3, 6].includes(count) || !months.length) return new Set(months);
@@ -638,15 +641,33 @@ function monthsForFilter() {
   return new Set(months.filter(month => monthNumber(month) >= cutoff));
 }
 
+function dateInSelectedRange(value, includedMonths) {
+  if (ui.date.value === "all") return true;
+  const date = dateKey(value);
+  return date !== "unknown" && includedMonths.has(date.slice(0, 7));
+}
+
+function updateFeaturedReels(includedMonths) {
+  for (const grid of document.querySelectorAll("#featured-reel .featured-reel-grid")) {
+    let visible = 0;
+    for (const link of grid.querySelectorAll("a.featured-reel-link")) {
+      const date = link.querySelector("time.featured-reel-date")?.getAttribute("datetime");
+      link.hidden = !dateInSelectedRange(date, includedMonths);
+      if (!link.hidden) visible++;
+    }
+    grid.hidden = visible === 0;
+    if (grid.previousElementSibling?.classList.contains("featured-reel-month")) {
+      grid.previousElementSibling.hidden = grid.hidden;
+    }
+  }
+}
+
 function render() {
   if (!gallery) return;
   const allPhotos = gallery.posts.flatMap(photos);
   const includedMonths = monthsForFilter();
-  const inSelectedRange = post => {
-    if (ui.date.value === "all") return true;
-    const date = dateKey(post.publishedAt);
-    return date !== "unknown" && includedMonths.has(date.slice(0, 7));
-  };
+  const inSelectedRange = post => dateInSelectedRange(post.publishedAt, includedMonths);
+  updateFeaturedReels(includedMonths);
   const visiblePhotos = post => photos(post).filter(photo =>
     photo.asset.userExcluded === true ? controlMode : filter === "all" || photo.result?.state === "candidate");
   const navEntries = newestFirst(gallery.posts).map(post => ({ post, photos: visiblePhotos(post) }))
@@ -810,6 +831,7 @@ function archiveSegment(value, fallback) {
 
 function downloadableImages() {
   const files = [], paths = new Set(), names = new Set();
+  const includedMonths = monthsForFilter();
   const add = (url, name) => {
     const extensionStart = name.lastIndexOf(".");
     const directoryStart = name.lastIndexOf("/");
@@ -821,7 +843,8 @@ function downloadableImages() {
     files.push({ url, name: uniqueName });
   };
   for (const post of gallery.posts) {
-    const date = /^\d{4}-\d{2}-\d{2}/.exec(post.publishedAt || "")?.[0] || "未分類日期";
+    if (!dateInSelectedRange(post.publishedAt, includedMonths)) continue;
+    const date = dateKey(post.publishedAt);
     for (const asset of Array.isArray(post.assets) ? post.assets : []) {
       if (asset?.type !== "image" || asset.userExcluded === true || typeof asset.path !== "string") continue;
       const url = mediaUrl(asset.path);
@@ -831,7 +854,11 @@ function downloadableImages() {
       add(url, `日常相簿/${date}_${archiveSegment(post.id, "貼文")}/${filename}`);
     }
   }
-  document.querySelectorAll("#featured-reel img[src]").forEach(image => {
+  document.querySelectorAll("#featured-reel a.featured-reel-link").forEach(link => {
+    const date = link.querySelector("time.featured-reel-date")?.getAttribute("datetime");
+    if (!dateInSelectedRange(date, includedMonths)) return;
+    const image = link.querySelector("img[src]");
+    if (!image) return;
     const parsed = new URL(image.getAttribute("src"), window.location.href);
     if (parsed.origin !== window.location.origin || !/^\/videos\/reel-preview-\d+\.png$/.test(parsed.pathname) || paths.has(parsed.pathname)) return;
     paths.add(parsed.pathname);
