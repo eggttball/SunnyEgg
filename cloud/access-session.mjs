@@ -1,3 +1,4 @@
+export const ACCESS_EMAIL = 'sunnyegg.viewer@gmail.com';
 export const ACCESS_EXPIRY_KEY = 'sunnyegg-access-expiration';
 export const ACCESS_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 

@@ -444,6 +444,9 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline-color:#9a7924;
 .access-eyebrow{color:#718064;font-size:9px;font-weight:650;letter-spacing:1.8px}
 .access-card h1{margin:0;color:#294537;font-size:27px}
 .access-card>p{margin:0 0 7px;color:var(--muted);font-size:12px;line-height:1.8}
+.access-account{display:grid;gap:4px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#f8f7f0}
+.access-account span{color:var(--muted);font-size:10px}
+.access-account strong{color:#425b49;font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .access-card label{margin-top:4px;color:#425b49;font-size:11px;font-weight:600}
 .access-card input{width:100%;min-height:43px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fffefa;color:var(--ink);font:inherit;font-size:13px}
 .access-card input:focus-visible{outline:3px solid #ad8225;outline-offset:3px}

@@ -1,6 +1,6 @@
 # 免費部署：Firebase Hosting + GitHub 照片 repo
 
-使用 Firebase Spark 的 Hosting、Firebase Authentication 與 Firestore，不使用 Storage、Cloud Functions 或 Blaze。瀏覽首頁需使用共用 Email/Password 帳號登入；登入期限為 30 天，儲存在該瀏覽器。管理員控制仍只允許 `eggttball@gmail.com` 的已驗證 Google 帳號。
+使用 Firebase Spark 的 Hosting、Firebase Authentication 與 Firestore，不使用 Storage、Cloud Functions 或 Blaze。瀏覽首頁只需輸入密碼，登入使用固定的 `sunnyegg.viewer@gmail.com` Email/Password 帳號；登入期限為 30 天，儲存在該瀏覽器。管理員控制仍只允許 `eggttball@gmail.com` 的已驗證 Google 帳號。
 
 首頁密碼是前端瀏覽門檻，不是伺服器端存取控制。Firebase Hosting 部署的靜態照片與可公開讀取的已發布 Firestore 紀錄仍可能透過直接網址或 API 讀取；此設定不適合存放需要真正存取控制的內容。
 
@@ -18,7 +18,7 @@
 
 在 [Firebase Console](https://console.firebase.google.com/project/sunnyegg/overview)：
 
-1. 保持 Spark，啟用 Email/Password 與 Google 登入，並在 Firebase Authentication 建立要共用的 Email/Password 帳號。不要把密碼寫入程式碼或 repo。Authentication 授權網域包含 `sunnyegg.web.app`、`sunnyegg.firebaseapp.com`，若用自訂網域也要加入。
+1. 保持 Spark，啟用 Email/Password 與 Google 登入，並確認 Firebase Authentication 已建立 `sunnyegg.viewer@gmail.com` 的 Email/Password 帳號。不要把密碼寫入程式碼或 repo。Authentication 授權網域包含 `sunnyegg.web.app`、`sunnyegg.firebaseapp.com`，若用自訂網域也要加入。
 2. 建立 Firestore `(default)`。先用 Production mode；專案中的 `firestore.rules` 會在部署時取代預設規則。
 3. 專案設定 → 服務帳戶 → 產生私鑰。JSON 放在 Git 專案外；`.env` 只填檔案的絕對路徑。
 

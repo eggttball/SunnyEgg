@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-import { ACCESS_DURATION_MS, ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
+import { ACCESS_DURATION_MS, ACCESS_EMAIL, ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
 
 const appSource = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
 const indexSource = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -259,6 +259,7 @@ async function runApp(posts, extra = {}, manual = {}) {
 }
 
 test('shared access session uses a 30-day expiry and rejects expired or invalid dates', () => {
+  assert.equal(ACCESS_EMAIL, 'sunnyegg.viewer@gmail.com');
   const now = 1_800_000_000_000;
   const expiresAt = createAccessExpiry(now);
   assert.equal(expiresAt, now + ACCESS_DURATION_MS);
@@ -266,6 +267,12 @@ test('shared access session uses a 30-day expiry and rejects expired or invalid 
   assert.equal(getAccessExpiry({ getItem: () => String(expiresAt) }, expiresAt), null);
   assert.equal(getAccessExpiry({ getItem: () => 'invalid' }, now), null);
   assert.equal(getAccessExpiry({ getItem: () => null }, now), null);
+});
+
+test('access gate displays the fixed account and only asks for its password', () => {
+  assert.match(indexSource, /登入帳號<\/span><strong>sunnyegg\.viewer@gmail\.com<\/strong>/);
+  assert.match(indexSource, /id="access-password"[^>]*type="password"/);
+  assert.doesNotMatch(indexSource, /id="access-email"|type="email"/);
 });
 
 test('hosted gallery remains gated and does not request photos until access is granted', async () => {

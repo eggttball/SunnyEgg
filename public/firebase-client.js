@@ -4,7 +4,7 @@ import { getFirestore, collection, doc, query, where, getDocs, onSnapshot } from
 import { browserDatabase } from '../cloud/browser-firestore.js';
 import { FirestoreRepository } from '../cloud/repository.mjs';
 import { publicGallery, isAdministrator } from '../cloud/gallery.mjs';
-import { ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
+import { ACCESS_EMAIL, ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
 import { createOptions, validateRange, normalizePostUrl, photoIdFromUrl, validateFeedback } from '../cloud/validation.mjs';
 
 const app = initializeApp({
@@ -22,7 +22,7 @@ const controlsRequested = new URLSearchParams(window.location.search).get('ctrl'
 const panel = document.querySelector('#admin-auth'), message = document.querySelector('#admin-auth-message');
 const login = document.querySelector('#admin-sign-in'), logout = document.querySelector('#admin-sign-out');
 const accessGate = document.querySelector('#access-gate'), accessForm = document.querySelector('#access-form');
-const accessEmail = document.querySelector('#access-email'), accessPassword = document.querySelector('#access-password');
+const accessPassword = document.querySelector('#access-password');
 const accessSubmit = document.querySelector('#access-submit'), accessStatus = document.querySelector('#access-status');
 const page = document.querySelector('#page-top');
 panel.hidden = !controlsRequested;
@@ -141,7 +141,7 @@ accessForm.addEventListener('submit', async event => {
   accessStatus.textContent = '正在登入…';
   accessLoginPending = true;
   try {
-    await signInWithEmailAndPassword(auth, accessEmail.value.trim(), accessPassword.value);
+    await signInWithEmailAndPassword(auth, ACCESS_EMAIL, accessPassword.value);
   } catch {
     accessLoginPending = false;
     accessStatus.textContent = '登入失敗，請確認共用帳號與密碼。';
