@@ -882,6 +882,17 @@ function downloadableImages() {
   return files;
 }
 
+function updateDownloadLabel() {
+  const labels = {
+    all: "下載所有圖片",
+    1: "下載近一個月圖片",
+    2: "下載近二個月圖片",
+    3: "下載近三個月圖片",
+    6: "下載近六個月圖片",
+  };
+  ui.download.textContent = labels[ui.date.value] || labels.all;
+}
+
 async function downloadAllImages() {
   if (!gallery || ui.download.disabled) return;
   const files = downloadableImages();
@@ -1314,7 +1325,8 @@ async function submitManualPhoto(event) {
 }
 
 document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => { setFilter(button.dataset.filter); render(); }));
-ui.date.addEventListener("change", render);
+updateDownloadLabel();
+ui.date.addEventListener("change", () => { updateDownloadLabel(); render(); });
 ui.refresh.addEventListener("click", loadGallery);
 ui.download.addEventListener("click", downloadAllImages);
 ui.fetchPreset.addEventListener("change", selectFetchPreset);

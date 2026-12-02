@@ -288,6 +288,23 @@ test('hosted gallery remains gated and does not request photos until access is g
   assert.equal(app.content.querySelectorAll('img').length, 1);
 });
 
+test('download button label follows the selected date range', async () => {
+  const app = await runApp([photoPost(['candidate'])]);
+  const date = app.document.querySelector('#date-filter');
+  const download = app.document.querySelector('#download-all');
+  for (const [value, label] of [
+    ['all', '下載所有圖片'],
+    ['1', '下載近一個月圖片'],
+    ['2', '下載近二個月圖片'],
+    ['3', '下載近三個月圖片'],
+    ['6', '下載近六個月圖片'],
+  ]) {
+    date.value = value;
+    date.dispatch('change');
+    assert.equal(download.textContent, label);
+  }
+});
+
 test('hosted ctrl=1 keeps controls hidden and never initializes control APIs before administrator sign-in', async () => {
   const app = await runApp([photoPost(['candidate'])], {}, { search: '?ctrl=1', cloud: true });
   assert.equal(app.document.querySelector('#manual-fetch-form').hidden, true);
