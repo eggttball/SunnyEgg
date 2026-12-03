@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f8f6ef">
+    <meta name="theme-color" content="#fbefe0">
     <meta name="robots" content="noindex, nofollow">
     <title>荷包蛋｜孩子的日常小集</title>
     <link rel="stylesheet" href="/styles.css">
@@ -13,7 +13,9 @@
   </head>
   <body>
     <section id="access-gate" class="access-gate" aria-labelledby="access-title">
+      <span class="access-sun" aria-hidden="true"></span>
       <form id="access-form" class="access-card">
+        <span class="access-egg" aria-hidden="true"><span class="access-egg-yolk"></span></span>
         <span class="access-eyebrow">SUNNYEGG PRIVATE ALBUM</span>
         <h1 id="access-title">相簿登入</h1>
         <p>登入後，此瀏覽器可瀏覽 30 天。</p>
@@ -26,7 +28,7 @@
     <div id="page-top" class="app-shell" hidden>
       <a class="skip-link" href="#gallery">跳到日常相簿</a>
       <aside class="sidebar" aria-label="主要導覽">
-        <a class="brand" href="/" aria-label="荷包蛋 首頁"><span class="egg-mark" aria-hidden="true">●</span><span>荷包蛋<small>把成長，好好收藏。</small></span></a>
+        <a class="brand" href="/" aria-label="荷包蛋 首頁"><span class="egg-mark" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M24 4c8 0 11 4 15 7 5 4 6 9 5 14-1 6 1 10-4 14-5 4-10 3-15 5-6 2-11 2-15-2-4-4-3-9-5-14-2-6-2-11 2-16 4-4 9-8 17-8Z" fill="#fffaf0"/><circle cx="24" cy="24" r="9.5" fill="#f7b32b"/><ellipse cx="21" cy="20.5" rx="3" ry="2" fill="#fff" opacity=".75"/></svg></span><span>荷包蛋<small>把成長，好好收藏。</small></span></a>
         <nav id="month-nav" class="month-nav" aria-label="影片快速導覽、最新貼文與年月導覽"></nav>
         <div class="sidebar-footer">LOCAL GALLERY <span>・</span> 私人相簿</div>
       </aside>
@@ -36,51 +38,37 @@
           <div><h2 id="admin-auth-title">相簿管理</h2><p id="admin-auth-message" role="status" aria-live="polite">請使用管理員 Google 帳號登入。</p></div>
           <div class="admin-auth-actions"><button id="admin-sign-in" class="button" type="button">Google 登入</button><button id="admin-sign-out" class="button subtle" type="button" hidden>登出</button></div>
         </section>
-        <section class="intro" aria-labelledby="page-title">
-          <div class="intro-copy">
-            <div class="eyebrow">LITTLE MOMENTS, BIG MEMORIES</div>
-            <h1 id="page-title">孩子的日常小集<span aria-hidden="true">.</span></h1>
-            <div class="intro-bottom"><button id="refresh" class="button subtle" type="button" data-control-only="" hidden><span aria-hidden="true">↻</span> 重新讀取本機資料</button></div>
+        <h1 class="visually-hidden">荷包蛋相簿</h1>
+        <section id="hero-banner" class="hero-banner" aria-label="隨機精選照片橫幅" hidden>
+          <div class="hero-banner-backdrop" aria-hidden="true">
+            <img id="hero-banner-bg" class="hero-banner-bg" alt="">
           </div>
-          <div class="hero-art" aria-hidden="true">
-            <svg viewBox="0 0 250 180" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-              <defs>
-                <filter id="keepsake-shadow" x="-30%" y="-20%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#385740" flood-opacity=".12"/>
-                </filter>
-              </defs>
-              <ellipse cx="124" cy="165" rx="91" ry="9" fill="#dce5d6" opacity=".45"/>
-              <circle cx="57" cy="27" r="4" fill="#dfbe57"/>
-              <circle cx="220" cy="54" r="3" fill="#8fa987"/>
-              <path d="M208 21v14m-7-7h14M22 101v10m-5-5h10" stroke="#cbae50" stroke-width="2" stroke-linecap="round"/>
-              <g transform="translate(28 38) rotate(-12 55 64)" filter="url(#keepsake-shadow)">
-                <rect width="108" height="128" rx="10" fill="#fffdf5" stroke="#dbe3d4"/>
-                <rect x="8" y="8" width="92" height="87" rx="5" fill="#e6eddb"/>
-                <circle cx="76" cy="30" r="13" fill="#ead06e"/>
-                <path d="M8 79c20-29 39-17 52-6 16-22 28-15 40-4v26H8V79Z" fill="#a5b99b"/>
-                <path d="M8 87c28-19 56-12 92 2v6H8v-8Z" fill="#829f7c"/>
-                <path d="M20 108h38m-38 7h24" stroke="#d9dfcf" stroke-width="3" stroke-linecap="round"/>
-              </g>
-              <g transform="translate(106 46) rotate(9 54 64)" filter="url(#keepsake-shadow)">
-                <rect width="108" height="128" rx="10" fill="#fffdf5" stroke="#dbe3d4"/>
-                <rect x="8" y="8" width="92" height="87" rx="5" fill="#f3e7bf"/>
-                <path d="M54 81V44m0 24c-18 0-20-11-20-11 17-1 20 11 20 11Zm0-10c17 0 20-11 20-11-17-1-20 11-20 11Z" stroke="#789a6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <g fill="#fffaf0">
-                  <ellipse cx="54" cy="28" rx="8" ry="12"/>
-                  <ellipse cx="54" cy="50" rx="8" ry="12"/>
-                  <ellipse cx="43" cy="39" rx="12" ry="8"/>
-                  <ellipse cx="65" cy="39" rx="12" ry="8"/>
-                </g>
-                <circle cx="54" cy="39" r="8" fill="#d7b04b"/>
-                <path d="M20 108h41m-41 7h27" stroke="#dfdecd" stroke-width="3" stroke-linecap="round"/>
-              </g>
-              <path d="M224 147c-9-8-8-18-3-29m3 29c9-1 12-6 13-12m-15-7c-9-1-14-5-14-12" stroke="#819f77" stroke-width="2" stroke-linecap="round"/>
-              <ellipse cx="233" cy="131" rx="4" ry="8" transform="rotate(37 233 131)" fill="#9bb18b"/>
-              <ellipse cx="210" cy="113" rx="4" ry="8" transform="rotate(-43 210 113)" fill="#9bb18b"/>
-              <path d="m91 17 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z" fill="#e9d78b"/>
-            </svg>
+          <div class="hero-banner-scrim" aria-hidden="true"></div>
+          <div class="hero-banner-inner">
+            <div class="hero-banner-meta">
+              <div class="hero-banner-top">
+                <span class="hero-banner-badge"><span class="hero-banner-egg" aria-hidden="true"></span>今日小驚喜</span>
+                <button id="hero-banner-shuffle" class="hero-banner-dice" type="button" aria-label="骰出另一張照片" title="骰一下">
+                  <svg class="hero-banner-dice-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+                    <rect x="4" y="4" width="24" height="24" rx="6.5" fill="#fffaf0" stroke="#e4c29e" stroke-width="1.8"/>
+                    <circle cx="11" cy="11" r="2.1" fill="#d35b35"/>
+                    <circle cx="21" cy="11" r="2.1" fill="#d35b35"/>
+                    <circle cx="16" cy="16" r="2.2" fill="#f7b32b"/>
+                    <circle cx="11" cy="21" r="2.1" fill="#d35b35"/>
+                    <circle cx="21" cy="21" r="2.1" fill="#d35b35"/>
+                  </svg>
+                </button>
+              </div>
+              <time id="hero-banner-date" class="hero-banner-date"></time>
+              <p id="hero-banner-caption" class="hero-banner-caption"></p>
+            </div>
+            <button id="hero-banner-photo-button" class="hero-banner-frame" type="button" aria-label="開啟橫幅照片幻燈片">
+              <span class="hero-banner-tape" aria-hidden="true"></span>
+              <img id="hero-banner-image" class="hero-banner-image" alt="隨機精選托嬰中心照片">
+            </button>
           </div>
         </section>
+        <div class="intro-bottom"><button id="refresh" class="button subtle" type="button" data-control-only="" hidden><span aria-hidden="true">↻</span> 重新讀取本機資料</button></div>
         <section class="daily-card" aria-labelledby="daily-title" data-control-only="" hidden>
           <div><h2 id="daily-title">每日照片流程</h2><p id="schedule-summary">每天 20:00（台灣時間）</p><p class="schedule-note">每日 20:00 建立待同意工作；登入管理員並同意後才抓取照片。</p></div>
           <div id="job-status" class="status-banner" role="status" aria-live="polite" hidden></div>
@@ -139,49 +127,49 @@
                 <img src="/videos/reel-preview-2319858155320220.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-29">2026年11月29日</time><span class="featured-reel-details"><span class="featured-reel-time">2:16</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-29">2026年11月29日</time><span class="featured-reel-details"><span class="featured-reel-time">2:16</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1531912315651021" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，3:49，日期 2026年11月29日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1531912315651021.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-29">2026年11月29日</time><span class="featured-reel-details"><span class="featured-reel-time">3:49</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-29">2026年11月29日</time><span class="featured-reel-details"><span class="featured-reel-time">3:49</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1137963219040427" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:00，日期 2026年11月25日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1137963219040427.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-25">2026年11月25日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-25">2026年11月25日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1936482447517855" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:00，日期 2026年11月19日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1936482447517855.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-19">2026年11月19日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-19">2026年11月19日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1116863057605773" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，3:00，日期 2026年11月7日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1116863057605773.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-07">2026年11月7日</time><span class="featured-reel-details"><span class="featured-reel-time">3:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-07">2026年11月7日</time><span class="featured-reel-details"><span class="featured-reel-time">3:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1112992241636644" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，4:27，日期 2026年11月7日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1112992241636644.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-07">2026年11月7日</time><span class="featured-reel-details"><span class="featured-reel-time">4:27</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-07">2026年11月7日</time><span class="featured-reel-details"><span class="featured-reel-time">4:27</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/5180221248871622" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:25，日期 2026年11月6日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-5180221248871622.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-06">2026年11月6日</time><span class="featured-reel-details"><span class="featured-reel-time">0:25</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-11-06">2026年11月6日</time><span class="featured-reel-details"><span class="featured-reel-time">0:25</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
           </div>
           <h3 class="featured-reel-month">2026 年 10 月</h3>
@@ -191,77 +179,77 @@
                 <img src="/videos/reel-preview-28764713579817150.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-31">2026年10月31日</time><span class="featured-reel-details"><span class="featured-reel-time">3:38</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-31">2026年10月31日</time><span class="featured-reel-details"><span class="featured-reel-time">3:38</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2313281846123054" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，1:05，日期 2026年10月31日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2313281846123054.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-31">2026年10月31日</time><span class="featured-reel-details"><span class="featured-reel-time">1:05</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-31">2026年10月31日</time><span class="featured-reel-details"><span class="featured-reel-time">1:05</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1798583168093142" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:58，日期 2026年10月30日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1798583168093142.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-30">2026年10月30日</time><span class="featured-reel-details"><span class="featured-reel-time">2:58</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-30">2026年10月30日</time><span class="featured-reel-details"><span class="featured-reel-time">2:58</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2252813088783545" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:13，日期 2026年10月24日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2252813088783545.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-24">2026年10月24日</time><span class="featured-reel-details"><span class="featured-reel-time">2:13</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-24">2026年10月24日</time><span class="featured-reel-details"><span class="featured-reel-time">2:13</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/28668953862727878" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:00，日期 2026年10月24日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-28668953862727878.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-24">2026年10月24日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-24">2026年10月24日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1112588391362246" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，3:04，日期 2026年10月17日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1112588391362246.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-17">2026年10月17日</time><span class="featured-reel-details"><span class="featured-reel-time">3:04</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-17">2026年10月17日</time><span class="featured-reel-details"><span class="featured-reel-time">3:04</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1116661877523928" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:59，日期 2026年10月10日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1116661877523928.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-10">2026年10月10日</time><span class="featured-reel-details"><span class="featured-reel-time">2:59</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-10">2026年10月10日</time><span class="featured-reel-details"><span class="featured-reel-time">2:59</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1779236186532599" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，1:19，日期 2026年10月10日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1779236186532599.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-10">2026年10月10日</time><span class="featured-reel-details"><span class="featured-reel-time">1:19</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-10">2026年10月10日</time><span class="featured-reel-details"><span class="featured-reel-time">1:19</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2732301620498229" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:13，日期 2026年10月7日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2732301620498229.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-07">2026年10月7日</time><span class="featured-reel-details"><span class="featured-reel-time">2:13</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-07">2026年10月7日</time><span class="featured-reel-details"><span class="featured-reel-time">2:13</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1440163914707809" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，3:26，日期 2026年10月3日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1440163914707809.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-03">2026年10月3日</time><span class="featured-reel-details"><span class="featured-reel-time">3:26</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-03">2026年10月3日</time><span class="featured-reel-details"><span class="featured-reel-time">3:26</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1058278247033893" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:29，日期 2026年10月2日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1058278247033893.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-02">2026年10月2日</time><span class="featured-reel-details"><span class="featured-reel-time">0:29</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-10-02">2026年10月2日</time><span class="featured-reel-details"><span class="featured-reel-time">0:29</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
           </div>
           <h3 class="featured-reel-month">2026 年 9 月</h3>
@@ -271,91 +259,91 @@
                 <img src="/videos/reel-preview-1654439280058095.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-28">2026年9月28日</time><span class="featured-reel-details"><span class="featured-reel-time">6:08</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-28">2026年9月28日</time><span class="featured-reel-details"><span class="featured-reel-time">6:08</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1337880621566396" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:08，日期 2026年9月26日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1337880621566396.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-26">2026年9月26日</time><span class="featured-reel-details"><span class="featured-reel-time">2:08</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-26">2026年9月26日</time><span class="featured-reel-details"><span class="featured-reel-time">2:08</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2573025866495924" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:45，日期 2026年9月26日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2573025866495924.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-26">2026年9月26日</time><span class="featured-reel-details"><span class="featured-reel-time">0:45</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-26">2026年9月26日</time><span class="featured-reel-details"><span class="featured-reel-time">0:45</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1088176466954558" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:44，日期 2026年9月24日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1088176466954558.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-24">2026年9月24日</time><span class="featured-reel-details"><span class="featured-reel-time">2:44</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-24">2026年9月24日</time><span class="featured-reel-details"><span class="featured-reel-time">2:44</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1432098005439083" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:19，日期 2026年9月19日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1432098005439083.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-19">2026年9月19日</time><span class="featured-reel-details"><span class="featured-reel-time">2:19</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-19">2026年9月19日</time><span class="featured-reel-details"><span class="featured-reel-time">2:19</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/29332162693038390" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，1:17，日期 2026年9月17日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-29332162693038390.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-17">2026年9月17日</time><span class="featured-reel-details"><span class="featured-reel-time">1:17</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-17">2026年9月17日</time><span class="featured-reel-details"><span class="featured-reel-time">1:17</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2050013938954181" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:53，日期 2026年9月12日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2050013938954181.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-12">2026年9月12日</time><span class="featured-reel-details"><span class="featured-reel-time">0:53</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-12">2026年9月12日</time><span class="featured-reel-details"><span class="featured-reel-time">0:53</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1040831982266781" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:00，日期 2026年9月12日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1040831982266781.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-12">2026年9月12日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-12">2026年9月12日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1552014866672668" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:58，日期 2026年9月5日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1552014866672668.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">2:58</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">2:58</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1080426524382290" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:29，日期 2026年9月5日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1080426524382290.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">0:29</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">0:29</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1805823967431898" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，2:23，日期 2026年9月5日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1805823967431898.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">2:23</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-05">2026年9月5日</time><span class="featured-reel-details"><span class="featured-reel-time">2:23</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/3297682083753020" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:40，日期 2026年9月4日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-3297682083753020.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-04">2026年9月4日</time><span class="featured-reel-details"><span class="featured-reel-time">0:40</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-04">2026年9月4日</time><span class="featured-reel-details"><span class="featured-reel-time">0:40</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/2527548014395658" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:00，日期 2026年9月1日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-2527548014395658.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-01">2026年9月1日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-09-01">2026年9月1日</time><span class="featured-reel-details"><span class="featured-reel-time">0:00</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
           </div>
           <h3 class="featured-reel-month">2026 年 8 月</h3>
@@ -365,42 +353,42 @@
                 <img src="/videos/reel-preview-903582822465647.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-29">2026年8月29日</time><span class="featured-reel-details"><span class="featured-reel-time">0:13</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-29">2026年8月29日</time><span class="featured-reel-details"><span class="featured-reel-time">0:13</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1806531354048956" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:40，日期 2026年8月28日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1806531354048956.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-28">2026年8月28日</time><span class="featured-reel-details"><span class="featured-reel-time">0:40</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-28">2026年8月28日</time><span class="featured-reel-details"><span class="featured-reel-time">0:40</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/937948318677667" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:43，日期 2026年8月22日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-937948318677667.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-22">2026年8月22日</time><span class="featured-reel-details"><span class="featured-reel-time">0:43</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-22">2026年8月22日</time><span class="featured-reel-details"><span class="featured-reel-time">0:43</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1773163440377825" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:05，2026年8月8日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1773163440377825.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">0:05</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">0:05</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1339876351195289" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，0:53，2026年8月8日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1339876351195289.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">0:53</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">0:53</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
             <a class="featured-reel-link" href="https://www.facebook.com/reel/1100691782286606" target="_blank" rel="noopener noreferrer" aria-label="在 Facebook 開啟影片，3:49，2026年8月8日">
               <span class="featured-reel-image">
                 <img src="/videos/reel-preview-1100691782286606.png" alt="Facebook Reel 手動截圖">
                 <span class="featured-reel-play" aria-hidden="true">▶</span>
               </span>
-              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">3:49</span><span class="featured-reel-watch">在 Facebook 觀看 <span aria-hidden="true">↗</span></span></span></span>
+              <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">3:49</span><span class="featured-reel-watch">在 FB 觀看 <span aria-hidden="true">↗</span></span></span></span>
             </a>
           </div>
         </section>

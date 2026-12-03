@@ -397,7 +397,8 @@ test('original photo icon is centered in the image stage and the post title link
   const postTitleLink = content.querySelectorAll('.post-title-link')[0];
 
   assert.equal(photoLink.attributes['aria-label'], '在新分頁開啟這張照片的 Facebook 原照');
-  assert.equal(photoLink.title, '查看原照片');
+  assert.equal(photoLink.title, '原圖');
+  assert.equal(photoLink.textContent, '原圖');
   assert.equal(photoLink.href, 'https://www.facebook.com/photo/?fbid=456');
   assert.equal(imageStage.querySelectorAll('.photo-source-icon').length, 1);
   assert.equal(content.querySelectorAll('.media-caption').length, 0, 'a candidate with no other caption details has no empty footer');
@@ -1479,3 +1480,52 @@ test('an older failed gallery request cannot replace a newer successful gallery 
   assert.equal(app.content.querySelectorAll('img').length, 0);
   assert.equal(app.content.querySelectorAll('.photo-feedback-button')[0]?.textContent, '恢復照片');
  });
+
+test('page removes legacy intro titles and uses short FB watch label', () => {
+  const bodySource = indexSource.replace(/<title>[\s\S]*?<\/title>/, '');
+  assert.doesNotMatch(bodySource, /孩子的日常小集/);
+  assert.doesNotMatch(bodySource, /把每一個小小的瞬間/);
+  assert.doesNotMatch(indexSource, /放大查看|換一張|隨機瞬間/);
+  assert.doesNotMatch(indexSource, /在 Facebook 觀看/);
+  assert.match(indexSource, /在 FB 觀看/);
+});
+
+test('random hero banner hides without candidate photos and shuffles or opens slideshow when present', async () => {
+  const emptyApp = await runApp([photoPost(['no_face'])]);
+  assert.equal(emptyApp.document.querySelector('#hero-banner').hidden, true);
+
+  const first = photoPost(['candidate'], { id: 'p1', title: '第一篇', publishedAt: '2026-11-01T12:00:00Z' });
+  first.assets[0].path = 'media/p1/0.jpg';
+  const second = photoPost(['candidate'], { id: 'p2', title: '第二篇', publishedAt: '2026-11-02T12:00:00Z' });
+  second.assets[0].path = 'media/p2/0.jpg';
+
+  const app = await runApp([first, second]);
+  const banner = app.document.querySelector('#hero-banner');
+  const bg = app.document.querySelector('#hero-banner-bg');
+  const image = app.document.querySelector('#hero-banner-image');
+  const shuffle = app.document.querySelector('#hero-banner-shuffle');
+  const frame = app.document.querySelector('#hero-banner-photo-button');
+
+  assert.equal(app.document.querySelector('#hero-banner-open'), null);
+  assert.equal(banner.hidden, false);
+  const initialSrc = image.src;
+  assert.ok(['/media/p1/0.jpg', '/media/p2/0.jpg'].includes(initialSrc));
+  assert.equal(bg.src, initialSrc);
+
+  shuffle.click();
+  const swapEntry = [...app.timers].find(([, timer]) => timer.delay === 480);
+  if (swapEntry) {
+    app.timers.delete(swapEntry[0]);
+    swapEntry[1].callback();
+  }
+  const shuffledSrc = image.src;
+  assert.notEqual(shuffledSrc, initialSrc);
+  assert.ok(['/media/p1/0.jpg', '/media/p2/0.jpg'].includes(shuffledSrc));
+  assert.equal(bg.src, shuffledSrc);
+
+  const dialog = app.document.querySelector('#photo-viewer');
+  dialog.showModal = () => { dialog.open = true; };
+  frame.click();
+  assert.equal(dialog.open, true);
+  assert.equal(app.slideshow.image.src, shuffledSrc);
+});

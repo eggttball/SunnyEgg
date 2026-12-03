@@ -27,6 +27,13 @@ const ui = {
   manualPhotoUrl: document.querySelector("#manual-photo-url"),
   manualPhotoSubmit: document.querySelector("#manual-photo-submit"),
   manualPhotoStatus: document.querySelector("#manual-photo-status"),
+  heroBanner: document.querySelector("#hero-banner"),
+  heroBannerBg: document.querySelector("#hero-banner-bg"),
+  heroBannerImage: document.querySelector("#hero-banner-image"),
+  heroBannerDate: document.querySelector("#hero-banner-date"),
+  heroBannerCaption: document.querySelector("#hero-banner-caption"),
+  heroBannerShuffle: document.querySelector("#hero-banner-shuffle"),
+  heroBannerPhotoButton: document.querySelector("#hero-banner-photo-button"),
 };
 const slideshow = {
   dialog: document.querySelector("#photo-viewer"),
@@ -73,6 +80,10 @@ const feedbackBusy = new Set();
 const feedbackErrors = new Map();
 let logicalGallery = null;
 let logicalPhotoIndex = new Map();
+const BANNER_STORAGE_KEY = "sunnyegg-last-banner-photo";
+let bannerItems = [];
+let bannerCurrentIndex = -1;
+let bannerCurrentKey = null;
 let slideshowItems = [];
 let slideshowIndex = 0;
 let swipeStartX = null;
@@ -500,12 +511,12 @@ function mediaCard(postId, asset, result, photoIndex, photoId=null, slideshowIte
     ? photoId : null;
   const caption = element("figcaption", "media-caption");
   if (candidatePhotoId) {
-    const originalLink = element("a", "photo-source-link icon-link photo-source-icon", "查看原照片 ↗");
+    const originalLink = element("a", "photo-source-link icon-link photo-source-icon", "原圖");
     originalLink.href = "https://www.facebook.com/photo/?fbid=" + encodeURIComponent(candidatePhotoId);
     originalLink.target = "_blank";
     originalLink.rel = "noopener noreferrer";
     originalLink.setAttribute("aria-label", "在新分頁開啟這張照片的 Facebook 原照");
-    originalLink.title = "查看原照片";
+    originalLink.title = "原圖";
     imageStage.append(originalLink);
   }
   card.append(imageStage);
@@ -677,8 +688,72 @@ function updateFeaturedReels(includedMonths) {
   }
 }
 
+function readLastBannerKey() {
+  try {
+    return window.localStorage?.getItem(BANNER_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastBannerKey(key) {
+  try {
+    window.localStorage?.setItem(BANNER_STORAGE_KEY, key);
+  } catch {}
+}
+
+function updateHeroBanner(forceShuffle = false) {
+  if (!ui.heroBanner) return;
+  bannerItems = newestFirst(gallery.posts).reverse().flatMap(post => photos(post)
+    .filter(({ asset, result }) => asset.userExcluded !== true && (asset.manualSelection === true || result?.state === "candidate"))
+    .map(({ asset }) => ({
+      key: JSON.stringify([post.id, asset.id]),
+      src: mediaUrl(asset.path),
+      title: post.title || "照片貼文",
+      date: dateLabel(dateKey(post.publishedAt)),
+      dateIso: dateKey(post.publishedAt),
+      postId: post.id,
+      assetId: asset.id,
+    }))).filter(item => item.src);
+  if (!bannerItems.length) {
+    bannerCurrentIndex = -1;
+    bannerCurrentKey = null;
+    ui.heroBanner.hidden = true;
+    return;
+  }
+  const existingIndex = !forceShuffle && bannerCurrentKey !== null
+    ? bannerItems.findIndex(item => item.key === bannerCurrentKey)
+    : -1;
+  if (existingIndex >= 0) {
+    bannerCurrentIndex = existingIndex;
+  } else {
+    const avoidKey = forceShuffle ? bannerCurrentKey : readLastBannerKey();
+    const candidates = bannerItems.length > 1 && avoidKey
+      ? bannerItems.map((item, index) => ({ item, index })).filter(({ item }) => item.key !== avoidKey).map(({ index }) => index)
+      : bannerItems.map((_, index) => index);
+    const pool = candidates.length ? candidates : bannerItems.map((_, index) => index);
+    bannerCurrentIndex = pool[Math.floor(Math.random() * pool.length)];
+  }
+  const item = bannerItems[bannerCurrentIndex];
+  bannerCurrentKey = item.key;
+  saveLastBannerKey(item.key);
+  if (ui.heroBannerBg) ui.heroBannerBg.src = item.src;
+  if (ui.heroBannerImage) {
+    ui.heroBannerImage.src = item.src;
+    ui.heroBannerImage.alt = `${item.title}，${item.date}`;
+  }
+  if (ui.heroBannerDate) {
+    ui.heroBannerDate.textContent = item.date;
+    if (item.dateIso && item.dateIso !== "unknown") ui.heroBannerDate.setAttribute("datetime", item.dateIso);
+  }
+  if (ui.heroBannerCaption) ui.heroBannerCaption.textContent = item.title;
+  if (ui.heroBannerShuffle) ui.heroBannerShuffle.disabled = bannerItems.length < 2;
+  ui.heroBanner.hidden = false;
+}
+
 function render() {
   if (!gallery) return;
+  updateHeroBanner(false);
   const allPhotos = gallery.posts.flatMap(photos);
   const includedMonths = monthsForFilter();
   const inSelectedRange = post => dateInSelectedRange(post.publishedAt, includedMonths);
@@ -1329,6 +1404,88 @@ updateDownloadLabel();
 ui.date.addEventListener("change", () => { updateDownloadLabel(); render(); });
 ui.refresh.addEventListener("click", loadGallery);
 ui.download.addEventListener("click", downloadAllImages);
+let diceAudioContext = null;
+let bannerSwapTimer = null;
+
+function playDiceRollSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!diceAudioContext) diceAudioContext = new AudioCtx();
+    const ctx = diceAudioContext;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const taps = [
+      { offset: 0, gain: 0.22, freq: 1850, pitch: 380 },
+      { offset: 0.055, gain: 0.19, freq: 2150, pitch: 430 },
+      { offset: 0.12, gain: 0.16, freq: 1650, pitch: 340 },
+      { offset: 0.20, gain: 0.13, freq: 2000, pitch: 390 },
+      { offset: 0.30, gain: 0.09, freq: 1500, pitch: 310 },
+      { offset: 0.42, gain: 0.06, freq: 1350, pitch: 270 },
+    ];
+    const noiseLength = Math.floor(ctx.sampleRate * 0.025);
+    const noiseBuffer = ctx.createBuffer(1, noiseLength, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < noiseLength; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (noiseLength * 0.28));
+
+    for (const tap of taps) {
+      const start = now + tap.offset;
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(tap.freq, start);
+      filter.Q.setValueAtTime(3.2, start);
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(tap.gain, start);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, start + 0.024);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(start);
+
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(tap.pitch, start);
+      osc.frequency.exponentialRampToValueAtTime(tap.pitch * 0.55, start + 0.028);
+      const oscGain = ctx.createGain();
+      oscGain.gain.setValueAtTime(tap.gain * 0.45, start);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, start + 0.03);
+      osc.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.032);
+    }
+  } catch {}
+}
+
+if (ui.heroBannerShuffle) {
+  ui.heroBannerShuffle.addEventListener("click", () => {
+    ui.heroBannerShuffle.classList.remove("is-rolling");
+    void ui.heroBannerShuffle.offsetWidth;
+    ui.heroBannerShuffle.classList.add("is-rolling");
+    playDiceRollSound();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !ui.heroBanner) {
+      updateHeroBanner(true);
+      return;
+    }
+    window.clearTimeout(bannerSwapTimer);
+    ui.heroBanner.classList.add("is-swapping");
+    bannerSwapTimer = window.setTimeout(() => {
+      bannerSwapTimer = null;
+      updateHeroBanner(true);
+      requestAnimationFrame(() => ui.heroBanner.classList.remove("is-swapping"));
+    }, 480);
+  });
+  ui.heroBannerShuffle.addEventListener("animationend", () => {
+    ui.heroBannerShuffle.classList.remove("is-rolling");
+  });
+}
+if (ui.heroBannerPhotoButton) {
+  ui.heroBannerPhotoButton.addEventListener("click", () => {
+    if (bannerCurrentIndex >= 0 && bannerItems.length) openSlideshow(bannerItems, bannerCurrentIndex);
+  });
+}
 ui.fetchPreset.addEventListener("change", selectFetchPreset);
 [ui.fetchStart, ui.fetchEnd].forEach(input => input.addEventListener("change", () => {
   if (manualBusy) return;
