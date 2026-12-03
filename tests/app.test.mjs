@@ -318,24 +318,35 @@ test('hosted ctrl=1 keeps controls hidden and never initializes control APIs bef
   assert.equal(app.content.querySelectorAll('.photo-feedback-button').length, 0);
 });
 
-test('a failed manual photo like refreshes the saved gallery and retains the URL for retry', async () => {
+test('manual photo batch submits all URLs in one job and keeps the batch available when some photos need retry', async () => {
   let photoStatus = { state: 'idle' };
+  let submitted;
   const app = await runApp([], {}, { search: '?ctrl=1', handle: async (url, init) => {
     if (url === '/api/manual-photo/status?ctrl=1') return { ok: true, json: async () => photoStatus };
     if (url === '/api/manual-photo?ctrl=1' && init.method === 'POST') {
+      submitted = JSON.parse(init.body);
       photoStatus = { state: 'running' };
       return { ok: true, status: 202, json: async () => photoStatus };
     }
   } });
-  const url = 'https://www.facebook.com/photo/?fbid=100';
-  const input = app.document.querySelector('#manual-photo-url');
-  input.value = url;
+  const urls = ['https://www.facebook.com/photo/?fbid=100', 'https://www.facebook.com/photo/?fbid=200'];
+  const input = app.document.querySelector('#manual-photo-urls');
+  input.value = urls.join('\n');
   const before = app.requests.filter(value => value === '/api/gallery').length;
   app.document.querySelector('#manual-photo-form').dispatch('submit');
   await tick();
-  photoStatus = { state: 'partial', action: 'added', reaction: 'failed', message: '照片已保存；按讚未成功，請重試。' };
+  assert.deepEqual(submitted.urls, urls);
+  assert.equal(app.requests.filter(value => value === '/api/manual-photo?ctrl=1').length, 1);
+  photoStatus = {
+    state: 'partial', targetType: 'photo_batch', photoCount: 2,
+    photoResults: [
+      { state: 'complete', message: '照片已手動加入原貼文相簿。' },
+      { state: 'partial', message: '照片已保存，但按讚未成功；請確認專用 Facebook 瀏覽器登入後，用同一個照片網址重試。' },
+    ],
+    message: '已處理 2 張照片：成功 1 張，按讚未完成 1 張。',
+  };
   await app.pollPhoto();
-  assert.equal(input.value, url);
+  assert.equal(input.value, urls.join('\n'));
   assert.equal(app.requests.filter(value => value === '/api/gallery').length, before + 1);
   assert.equal(app.document.querySelector('#manual-photo-submit').disabled, false);
   assert.match(app.document.querySelector('#manual-photo-status').textContent, /按讚未成功/);

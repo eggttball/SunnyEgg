@@ -21,7 +21,12 @@ service cloud.firestore {
       return (data.kind == 'fetch' && data.input.keys().hasOnly(['startDate', 'endDate', 'timeZone'])
         && data.input.startDate is string && data.input.endDate is string && data.input.timeZone == 'Asia/Taipei')
         || (data.kind == 'post' && data.input.keys().hasOnly(['postUrl']) && data.input.postUrl is string && data.input.postUrl.size() <= 4096)
-        || (data.kind == 'photo' && data.input.keys().hasOnly(['photoId']) && data.input.photoId.matches('^[0-9]{1,50}$'));
+        || (data.kind == 'photo' && (
+          (data.input.keys().hasOnly(['photoId']) && data.input.photoId.matches('^[0-9]{1,50}$'))
+          || (data.input.keys().hasOnly(['photoIds']) && data.input.photoIds is list
+            && data.input.photoIds.size() >= 1 && data.input.photoIds.size() <= 20
+            && data.input.photoIds.toSet().size() == data.input.photoIds.size())
+        ));
     }
     match /photos/{key} {
       allow read: if admin() || (resource.data.status == 'published' && resource.data.userExcluded == false);

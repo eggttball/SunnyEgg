@@ -7,6 +7,7 @@ import { sourcePhotoId } from '../cloud/gallery.mjs';
 import { createPhotoFeedbackRunner } from './photo-feedback.mjs';
 import { createManualFetchRunner, safeResult as safeFetchResult } from './manual-fetch.mjs';
 import { createManualPhotoRunner, safeResult as safePhotoResult } from './manual-photo.mjs';
+import { normalizeManualPhotoIds } from '../cloud/manual-photo-batch.mjs';
 import { syncGallery, deleteExcludedObjects } from './firebase-sync.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -52,7 +53,34 @@ export async function processCloudJob({ job, owner, repository, root, bucket,
     await scoped.assertOwnership();
     await reconcile({ root, repository: scoped, applyFeedback });
     let report;
-    if (job.kind === 'photo') report = safePhotoResult(await photoRunner({ ...job.input, signal }));
+    if (job.kind === 'photo' && Array.isArray(job.input.photoIds)) {
+      const photoIds = normalizeManualPhotoIds(job.input.photoIds);
+      const photoResults = [];
+      for (const [index, photoId] of photoIds.entries()) {
+        signal?.throwIfAborted();
+        await scoped.assertOwnership();
+        let result;
+        try { result = safePhotoResult(await photoRunner({ photoId, signal })); }
+        catch { result = safePhotoResult({ state: 'failed', reason: 'failed' }); }
+        photoResults.push({ photoId, ...result });
+        if (!await repository.updateJob(job.id, owner, {
+          message: `正在加入第 ${index + 1}/${photoIds.length} 張照片。`,
+          progress: { phase: 'importing', currentPhoto: index + 1, totalPhotos: photoIds.length },
+          photoResults,
+        })) return;
+      }
+      const counts = Object.fromEntries(['complete', 'partial', 'blocked', 'failed'].map(state =>
+        [`${state}Photos`, photoResults.filter(result => result.state === state).length]));
+      const succeeded = counts.completePhotos + counts.partialPhotos;
+      const state = succeeded === photoResults.length ? (counts.partialPhotos ? 'partial' : 'complete')
+        : succeeded ? 'partial' : counts.blockedPhotos === photoResults.length ? 'blocked' : 'failed';
+      report = {
+        state,
+        counts: { totalPhotos: photoResults.length, ...counts },
+        photoResults,
+        message: `已處理 ${photoResults.length} 張照片：成功 ${counts.completePhotos} 張，按讚未完成 ${counts.partialPhotos} 張，受阻 ${counts.blockedPhotos} 張，失敗 ${counts.failedPhotos} 張。`,
+      };
+    } else if (job.kind === 'photo') report = safePhotoResult(await photoRunner({ ...job.input, signal }));
     else report = safeFetchResult(await fetchRunner({ ...job.input, signal, onProgress: value => {
       const progress = {};
       for (const key of ['phase', 'scrolls', 'scrollLimit', 'discoveredPosts', 'completedPosts', 'totalPosts', 'currentPost', 'currentPhoto', 'currentPhotoTotal']) {

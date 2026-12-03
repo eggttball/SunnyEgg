@@ -61,6 +61,33 @@ test('worker reports progress, publishes before completing the job and sanitizes
   assert.equal(status.message.includes('secret details'), false);
 });
 
+test('manual photo batch processes every URL and synchronizes the gallery exactly once', async () => {
+  const repository = new FirestoreRepository(new MemoryFirestore());
+  await repository.enqueueJob('photo', { photoIds: ['123', '456', '789'] });
+  await repository.heartbeat('worker');
+  const job = await repository.claimJob('worker');
+  const processed = [], syncCalls = [];
+  await processCloudJob({
+    job, owner: 'worker', repository, bucket: new MemoryBucket(), root: '/unused',
+    reconcile: async () => {},
+    photoRunner: async ({ photoId }) => {
+      processed.push(photoId);
+      if (photoId === '456') return { state: 'blocked', reason: 'wrong_page' };
+      return { state: 'complete', action: 'added', reaction: 'not_requested' };
+    },
+    sync: async () => { syncCalls.push('sync'); },
+  });
+  const status = await repository.jobStatus('photo');
+  assert.deepEqual(processed, ['123', '456', '789']);
+  assert.deepEqual(syncCalls, ['sync']);
+  assert.equal(status.state, 'partial');
+  assert.equal(status.targetType, 'photo_batch');
+  assert.equal(status.photoCount, 3);
+  assert.deepEqual(status.counts, { totalPhotos: 3, completePhotos: 2, partialPhotos: 0, blockedPhotos: 1, failedPhotos: 0 });
+  assert.equal(status.photoResults.length, 3);
+  assert.equal(status.photoResults[1].state, 'blocked');
+});
+
 test('a worker that loses its job lease cannot publish the old runner result', async () => {
   let now = 0;
   const repository = new FirestoreRepository(new MemoryFirestore(), { clock: () => now });

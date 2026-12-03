@@ -40,6 +40,10 @@ test('deployed Firestore rules protect photo selection and administrator operati
   await assertFails(setDoc(doc(admin, 'runtime/worker'), { owner: 'admin', leaseUntil: Date.now() + 120000 }));
   await env.withSecurityRulesDisabled(async ctx => {
     await updateDoc(doc(ctx.firestore(), 'jobs/manual'), { state: 'complete' });
+  });
+  await assertSucceeds(repository.enqueueJob('photo', { photoIds: ['123', '456'] }, { id: 'photo-batch' }));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(), 'jobs/photo-batch'), { state: 'complete' });
     await setDoc(doc(ctx.firestore(), 'jobs/daily'), { id: 'daily', kind: 'fetch', input: { startDate: '2026-11-04', endDate: '2026-11-06', timeZone: 'Asia/Taipei' }, state: 'awaiting_approval' });
     await updateDoc(doc(ctx.firestore(), 'runtime/control'), { pendingApprovalId: 'daily' });
   });

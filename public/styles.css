@@ -339,6 +339,8 @@ main{width:100%;max-width:1480px;min-width:0;padding:0 clamp(26px,4vw,72px)}
 .manual-photo-controls,.manual-post-controls{display:flex;align-items:flex-end;gap:12px;margin-top:14px}
 .manual-photo-controls .fetch-field,.manual-post-controls .fetch-field{flex:1 1 auto}
 .manual-photo-controls .fetch-button,.manual-post-controls .fetch-button{margin:0}
+.manual-photo-controls textarea{display:block;width:100%;min-height:110px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;background:#fffdf9;color:var(--ink);font:inherit;font-size:13px;line-height:1.6;resize:vertical}
+.manual-photo-controls textarea:focus-visible{outline:0;border-color:var(--apricot);box-shadow:0 0 0 4px #ffd16655}
 
 .fetch-progress{display:grid;gap:8px;margin:12px 0 5px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper-2)}
 .fetch-progress-title{color:var(--terra-deep);font-size:13px;font-weight:800}

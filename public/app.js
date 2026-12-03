@@ -24,7 +24,7 @@ const ui = {
   manualPostUrl: document.querySelector("#manual-post-url"),
   manualPostSubmit: document.querySelector("#manual-post-submit"),
   manualPhotoForm: document.querySelector("#manual-photo-form"),
-  manualPhotoUrl: document.querySelector("#manual-photo-url"),
+  manualPhotoUrls: document.querySelector("#manual-photo-urls"),
   manualPhotoSubmit: document.querySelector("#manual-photo-submit"),
   manualPhotoStatus: document.querySelector("#manual-photo-status"),
   heroBanner: document.querySelector("#hero-banner"),
@@ -1324,14 +1324,14 @@ async function submitManualPost(event) {
 
 function setManualPhotoBusy(busy) {
   manualPhotoBusy = busy;
-  ui.manualPhotoUrl.disabled = busy;
+  ui.manualPhotoUrls.disabled = busy;
   ui.manualPhotoSubmit.disabled = busy;
   ui.manualPhotoForm.setAttribute("aria-busy", String(busy));
-  ui.manualPhotoSubmit.textContent = busy ? "加入中…" : "手動加入照片";
+  ui.manualPhotoSubmit.textContent = busy ? "正在處理照片…" : "送出並加入照片";
 }
 
 function applyManualPhotoStatus(status) {
-  const labels = { idle: "", running: "正在手動加入照片", complete: "手動加入完成", partial: "照片已加入，按讚未完成", blocked: "手動加入受阻", failed: "手動加入失敗" };
+  const labels = { idle: "", running: "正在手動加入照片", complete: "手動加入完成", partial: "批次部分完成", blocked: "手動加入受阻", failed: "手動加入失敗" };
   if (!status || !Object.hasOwn(labels, status.state)) throw new Error("Invalid manual photo status");
   const wasBusy = manualPhotoBusy;
   clearTimeout(manualPhotoPollTimer);
@@ -1342,6 +1342,21 @@ function applyManualPhotoStatus(status) {
   if (status.state !== "idle") {
     ui.manualPhotoStatus.append(element("strong", "", labels[status.state]));
     if (typeof status.message === "string" && status.message) ui.manualPhotoStatus.append(element("p", "", status.message));
+    if (status.targetType === "photo_batch" && Number.isSafeInteger(status.photoCount)) {
+      ui.manualPhotoStatus.append(element("p", "job-counts", `批次共 ${status.photoCount} 張照片`));
+    }
+    if (Array.isArray(status.photoResults)) {
+      const results = element("ul", "manual-photo-results");
+      status.photoResults.forEach((result, index) => {
+        const label = { complete: "完成", partial: "部分完成", blocked: "受阻", failed: "失敗" }[result.state] || "處理中";
+        const details = [label, result.message].filter(Boolean).join("：");
+        results.append(element("li", "", `${index + 1}. ${details}`));
+      });
+      ui.manualPhotoStatus.append(results);
+    }
+    if (status.progress && Number.isSafeInteger(status.progress.currentPhoto) && Number.isSafeInteger(status.progress.totalPhotos)) {
+      ui.manualPhotoStatus.append(element("p", "job-counts", `處理進度：${status.progress.currentPhoto}/${status.progress.totalPhotos}`));
+    }
     if (typeof status.finishedAt === "string" && Number.isFinite(Date.parse(status.finishedAt))) {
       ui.manualPhotoStatus.append(element("p", "job-time", `結束時間：${runDateFormatter.format(new Date(status.finishedAt))}（台灣時間）`));
     }
@@ -1349,7 +1364,7 @@ function applyManualPhotoStatus(status) {
   if (status.state === "running") {
     manualPhotoPollTimer = setTimeout(reconcileManualPhotoStatus, 900);
   } else if (wasBusy && ["complete", "partial"].includes(status.state)) {
-    if (status.state === "complete") ui.manualPhotoUrl.value = "";
+    if (status.state === "complete") ui.manualPhotoUrls.value = "";
     loadGallery();
   }
 }
@@ -1375,13 +1390,19 @@ async function initializeManualPhoto() {
 async function submitManualPhoto(event) {
   event.preventDefault();
   if (!controlMode || manualPhotoBusy) return;
+  const urls = ui.manualPhotoUrls.value.split(/\r?\n/).map(url => url.trim()).filter(Boolean);
+  if (!urls.length || urls.length > 20) {
+    ui.manualPhotoStatus.hidden = false;
+    ui.manualPhotoStatus.replaceChildren(element("strong", "", "請每行輸入一個照片網址；一次可加入 1 到 20 張。"));
+    return;
+  }
   setManualPhotoBusy(true);
   ui.manualPhotoStatus.hidden = false;
-  ui.manualPhotoStatus.replaceChildren(element("strong", "", "正在確認粉專來源並加入照片…"));
+  ui.manualPhotoStatus.replaceChildren(element("strong", "", `已送出 ${urls.length} 張照片，正在確認粉專來源…`));
   try {
     const { response, data } = await manualRequest("/api/manual-photo?ctrl=1", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: ui.manualPhotoUrl.value }),
+      body: JSON.stringify({ urls }),
     });
     if (response.status === 409 && data.status) {
       applyManualPhotoStatus(data.status);

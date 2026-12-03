@@ -87,7 +87,7 @@ npm run firebase:sync
 npm run firebase:worker
 ```
 
-worker 必須在使用原始 SunnyEgg 資料的電腦執行。控制頁在 `https://sunnyegg.web.app/?ctrl=1`；登入後可以查看進度與同意排程。本機原有 `npm start` 仍能預覽資料，但雲端作業請使用登入後的控制頁。
+worker 必須在使用原始 SunnyEgg 資料的電腦執行。控制頁在 `https://sunnyegg.web.app/?ctrl=1`；登入後可以查看進度與同意排程。手動加入照片可一次貼上最多 20 個網址（每行一個），worker 逐張處理後只同步一次照片 repo，避免每張照片各自觸發 GitHub Actions 部署。本機原有 `npm start` 仍能預覽資料，但雲端作業請使用登入後的控制頁。
 
 ## 每日 20:00 先同意
 

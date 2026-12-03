@@ -6,6 +6,7 @@ import { FirestoreRepository } from '../cloud/repository.mjs';
 import { publicGallery, isAdministrator } from '../cloud/gallery.mjs';
 import { ACCESS_EMAIL, ACCESS_EXPIRY_KEY, createAccessExpiry, getAccessExpiry } from '../cloud/access-session.mjs';
 import { createOptions, validateRange, normalizePostUrl, photoIdFromUrl, validateFeedback } from '../cloud/validation.mjs';
+import { photoIdsFromUrls } from '../cloud/manual-photo-batch.mjs';
 
 const app = initializeApp({
   apiKey: 'AIzaSyCqKJAQMRKJhNhOT2uI1VgsEK76Q1U6kyI',
@@ -114,6 +115,7 @@ window.SunnyEggCloud = {
       }
       if (method !== 'POST') return response({ error: '不支援的操作。' }, 404);
       const input = JSON.parse(init.body || '{}');
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return response({ error: '請提供有效的操作資料。' }, 400);
       if (path === '/api/photo-feedback') {
         validateFeedback(input);
         const photo = await repository.findPhoto(input.postId, input.assetId);
@@ -123,7 +125,8 @@ window.SunnyEggCloud = {
       }
       const kind = path === '/api/manual-fetch' ? 'fetch' : path === '/api/manual-fetch/post' ? 'post' : path === '/api/manual-photo' ? 'photo' : null;
       if (!kind) return response({ error: '不支援的操作。' }, 404);
-      const jobInput = kind === 'fetch' ? validateRange(input) : kind === 'post' ? { postUrl: normalizePostUrl(input.url) } : { photoId: photoIdFromUrl(input.url) };
+      const jobInput = kind === 'fetch' ? validateRange(input) : kind === 'post' ? { postUrl: normalizePostUrl(input.url) } :
+        Array.isArray(input.urls) ? { photoIds: photoIdsFromUrls(input.urls) } : { photoId: photoIdFromUrl(input.url) };
       try { await repository.enqueueJob(kind, jobInput); }
       catch (error) { if (error.statusCode === 409) return response({ status: await repository.jobStatus(kind === 'photo' ? 'photo' : 'fetch') }, 409); throw error; }
       return response(await repository.jobStatus(kind === 'photo' ? 'photo' : 'fetch'), 202);

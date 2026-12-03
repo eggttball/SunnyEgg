@@ -94,10 +94,10 @@
           </form>
           <form id="manual-photo-form" class="manual-fetch manual-photo-form" aria-labelledby="manual-photo-title" data-control-only="" hidden>
             <h3 id="manual-photo-title">手動加入 Facebook 照片</h3>
-            <p class="schedule-note">貼上小鹿托嬰中心的 Facebook 照片頁連結；系統會驗證來源後直接加入相簿，開啟自動按讚時也會替這張照片按讚。</p>
+            <p class="schedule-note">每行貼上一個小鹿托嬰中心的 Facebook 照片網址，一次最多 20 張。送出後會逐張處理，最後只同步部署一次；開啟自動按讚時也會替每張照片按讚。</p>
             <div class="manual-photo-controls">
-              <div class="fetch-field"><label for="manual-photo-url">Facebook 照片網址</label><input id="manual-photo-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.facebook.com/photo/?fbid=…" required></div>
-              <button id="manual-photo-submit" class="button fetch-button" type="submit">手動加入照片</button>
+              <div class="fetch-field"><label for="manual-photo-urls">Facebook 照片網址（每行一個）</label><textarea id="manual-photo-urls" name="urls" rows="5" spellcheck="false" placeholder="https://www.facebook.com/photo/?fbid=…&#10;https://www.facebook.com/photo/?fbid=…" required></textarea></div>
+              <button id="manual-photo-submit" class="button fetch-button" type="submit">送出並加入照片</button>
             </div>
             <div id="manual-photo-status" class="status-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
           </form>

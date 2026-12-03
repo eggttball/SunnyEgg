@@ -1,5 +1,6 @@
 const randomUUID = () => globalThis.crypto.randomUUID();
 import { validId } from './gallery.mjs';
+import { normalizeManualPhotoIds } from './manual-photo-batch.mjs';
 
 export class FirestoreRepository {
   constructor(db, { clock = () => Date.now(), deferPublication = false, fence = null } = {}) {
@@ -137,6 +138,9 @@ export class FirestoreRepository {
   }
   async enqueueJob(kind, input, { id = randomUUID(), awaitingApproval = false } = {}) {
     if (!['fetch', 'post', 'photo'].includes(kind) || !validId(id)) throw new Error('Invalid job');
+    if (kind === 'photo' && input && typeof input === 'object' && Array.isArray(input.photoIds)) {
+      input = { photoIds: normalizeManualPhotoIds(input.photoIds) };
+    }
     const controlRef = this.db.doc('runtime/control'), jobRef = this.db.doc(`jobs/${id}`);
     return this.db.runTransaction(async tx => {
       const control = (await tx.get(controlRef)).data() || {};
@@ -205,8 +209,15 @@ export class FirestoreRepository {
     return { state: job.state === 'queued' ? 'running' : job.state, queued: job.state === 'queued', workerOnline,
       runId: job.id, startedAt: new Date(job.startedAt || job.createdAt).toISOString(),
       ...(job.finishedAt ? { finishedAt: new Date(job.finishedAt).toISOString() } : {}),
-      ...(job.kind === 'fetch' ? { range: job.input } : job.kind === 'post' ? { targetType: 'post' } : {}),
-      message: job.message, ...(job.counts ? { counts: job.counts } : {}), ...(job.progress ? { progress: job.progress } : {}),
+      ...(job.kind === 'fetch' ? { range: job.input } : job.kind === 'post' ? { targetType: 'post' } :
+        Array.isArray(job.input.photoIds) ? {
+          targetType: 'photo_batch',
+          photoCount: job.input.photoIds.length,
+          photoResults: Array.isArray(job.photoResults) ? job.photoResults : [],
+        } : {}),
+      message: job.message, ...(job.counts ? { counts: job.counts } : {}),
+      ...(job.photoResults ? { photoResults: job.photoResults } : {}),
+      ...(job.progress ? { progress: job.progress } : {}),
       ...(job.action ? { action: job.action } : {}), ...(job.reaction ? { reaction: job.reaction } : {}) };
   }
 }
