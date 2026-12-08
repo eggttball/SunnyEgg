@@ -10,6 +10,7 @@ from pathlib import Path
 import stat
 from statistics import median
 import sys
+import tempfile
 
 from common import (MediaError, finite_number, load_manifest, manifest_lock,
                     merge_segments, safe_data_path, save_manifest)
@@ -310,14 +311,49 @@ def validate_segment_options(padding, gap):
         raise MediaError('gap 必須是不小於 0 的秒數')
 
 
-def analyze_video(path, engine, references, threshold, sample_interval, padding, gap):
+def save_cover_image(cv, frame, output_path, width=386, height=684):
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        raise MediaError('封面尺寸必須為正整數')
+    shape = getattr(frame, 'shape', None)
+    if not shape or len(shape) < 2 or shape[0] < 1 or shape[1] < 1:
+        raise MediaError('無法取得有效的影片影格尺寸')
+    src_h, src_w = int(shape[0]), int(shape[1])
+    scale = max(width / src_w, height / src_h)
+    resized_w = max(width, int(round(src_w * scale)))
+    resized_h = max(height, int(round(src_h * scale)))
+    interp = getattr(cv, 'INTER_AREA', 3) if scale < 1 else getattr(cv, 'INTER_CUBIC', 2)
+    resized = cv.resize(frame, (resized_w, resized_h), interpolation=interp)
+    x0 = (resized_w - width) // 2
+    y0 = (resized_h - height) // 2
+    cropped = resized[y0:y0 + height, x0:x0 + width]
+    ok, encoded = cv.imencode('.png', cropped)
+    if not ok:
+        raise MediaError('無法將封面影格編碼為 PNG')
+    output_path = Path(output_path)
+    if output_path.is_symlink():
+        raise MediaError('封面輸出路徑不能是符號連結')
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix='.cover-', dir=str(output_path.parent))
+    try:
+        with os.fdopen(descriptor, 'wb') as handle:
+            handle.write(bytes(encoded))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, output_path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def analyze_video(path, engine, references, threshold, sample_interval, padding, gap,
+                  cover_output=None, cover_size=(386, 684)):
     validate_segment_options(padding, gap)
     cv = engine.cv
     capture = cv.VideoCapture(str(path))
     if not capture.isOpened():
         capture.release()
         raise MediaError('影片無法解碼：{}'.format(path.name))
-    hits, best_score, face_count = [], None, 0
+    hits, best_score, best_frame, face_count = [], None, None, 0
     next_sample, previous_time, last_delta, frame_count = 0.0, None, None, 0
     fps = finite_number(capture.get(cv.CAP_PROP_FPS))
     try:
@@ -340,6 +376,8 @@ def analyze_video(path, engine, references, threshold, sample_interval, padding,
             score, count = match_features(engine.describe(frame), references)
             face_count += count
             if score is not None:
+                if cover_output is not None and (best_score is None or score > best_score):
+                    best_frame = frame.copy() if hasattr(frame, 'copy') else frame
                 best_score = max(best_score, score) if best_score is not None else score
                 if score >= threshold:
                     hits.append({'time': timestamp, 'score': score})
@@ -351,6 +389,8 @@ def analyze_video(path, engine, references, threshold, sample_interval, padding,
     tail = last_delta or (1.0 / fps if fps and fps > 0 else None)
     if tail is None:
         raise MediaError('無法確認影片時間範圍')
+    if cover_output is not None and best_frame is not None:
+        save_cover_image(cv, best_frame, Path(cover_output), width=cover_size[0], height=cover_size[1])
     duration = previous_time + tail
     segments = merge_segments(hits, duration, padding=padding, gap=gap)
     return {'state': 'candidate' if segments else 'no_match', 'score': best_score,
@@ -359,7 +399,7 @@ def analyze_video(path, engine, references, threshold, sample_interval, padding,
 
 
 def recognize(root, post_id=None, threshold=0.5, sample_interval=0.5, padding=2, gap=2,
-              photos_only=False):
+              photos_only=False, cover_output=None, cover_size=(386, 684)):
     if finite_number(threshold) is None or not 0 < threshold <= 1:
         raise MediaError('threshold 必須大於 0 且不超過 1')
     if not photos_only:
@@ -401,7 +441,8 @@ def recognize(root, post_id=None, threshold=0.5, sample_interval=0.5, padding=2,
                 counts['inspected'] += 1
                 counts[{'candidate': 'candidate', 'no_match': 'noMatch', 'no_face': 'noFace'}[result['state']]] += 1
             elif asset.get('type') == 'video':
-                result = analyze_video(path, engine, references, threshold, sample_interval, padding, gap)
+                result = analyze_video(path, engine, references, threshold, sample_interval, padding, gap,
+                                       cover_output=cover_output, cover_size=cover_size)
             else:
                 raise MediaError('不支援的素材類型')
             results.append({'assetId': asset['id'], **result})
@@ -438,10 +479,14 @@ def main():
     parser.add_argument('--sample-interval', type=float, default=0.5, help='影片人臉取樣間隔秒數，預設 0.5')
     parser.add_argument('--padding', type=float, default=2, help='每次命中前後保留秒數，必須大於 0，預設 2')
     parser.add_argument('--gap', type=float, default=2, help='候選區間相隔少於此秒數則合併，須不小於 0，預設 2')
+    parser.add_argument('--save-cover', type=Path, help='將影片辨識度最高的影格儲存為 PNG 封面圖')
+    parser.add_argument('--cover-width', type=int, default=386, help='封面圖寬度（px），預設 386')
+    parser.add_argument('--cover-height', type=int, default=684, help='封面圖高度（px），預設 684')
     args = parser.parse_args()
     try:
         recognize(ROOT, args.post_id, args.threshold, args.sample_interval, args.padding, args.gap,
-                  photos_only=args.photos_only)
+                  photos_only=args.photos_only, cover_output=args.save_cover,
+                  cover_size=(args.cover_width, args.cover_height))
     except MediaError as error:
         print('辨識尚未完成：{}'.format(error), file=sys.stderr)
         return 2

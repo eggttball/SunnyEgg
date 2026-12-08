@@ -71,6 +71,12 @@ class YouTubeUploadTests(unittest.TestCase):
             upload_youtube.resolve_titles([clip], self.root, published_date="2026-12-04")[clip],
             "2026/12/04",
         )
+        self.assertEqual(
+            upload_youtube.resolve_titles([clip], self.root, published_date="2026/12/05")[clip],
+            "2026/12/05",
+        )
+        with self.assertRaisesRegex(upload_youtube.UploadError, "YYYY-MM-DD"):
+            upload_youtube.resolve_titles([clip], self.root, published_date="2026-13-01")
 
     def test_dry_run_shows_date_title_for_a_manifest_clip(self):
         clips = self.root / "data" / "clips" / "batch-1"
@@ -156,6 +162,29 @@ class YouTubeUploadTests(unittest.TestCase):
         upload_youtube.save_token(credentials, token)
         self.assertEqual(token.read_text(), '{"token":"local"}\n')
         self.assertEqual(token.stat().st_mode & 0o777, 0o600)
+
+    def test_upload_error_includes_youtube_api_reason_and_message(self):
+        class FakeHttpError(Exception):
+            def __init__(self):
+                self.resp = type("Resp", (), {"status": 400})()
+                self.content = json.dumps({
+                    "error": {
+                        "code": 400,
+                        "message": "The user has exceeded the number of videos they may upload.",
+                        "errors": [{"reason": "uploadLimitExceeded"}],
+                    }
+                }).encode("utf-8")
+
+        insert_request = Mock()
+        insert_request.next_chunk.side_effect = FakeHttpError()
+        youtube = Mock()
+        youtube.videos.return_value.insert.return_value = insert_request
+        with self.assertRaisesRegex(upload_youtube.UploadError, "HTTP 400 - uploadLimitExceeded"):
+            upload_youtube.upload_one(
+                youtube, Mock(return_value="media-upload"),
+                self.batch / "candidate-001.mp4", "PL_target",
+                api_error_types=(FakeHttpError,),
+            )
 
 
 if __name__ == "__main__":

@@ -36,9 +36,13 @@ def format_published_date(value):
 def published_date_override(value):
     if value is None:
         return None
-    title = format_published_date(value)
-    if title is None or len(value) != 10 or value[4] != "-" or value[7] != "-":
-        raise UploadError("--published-date 請使用 YYYY-MM-DD 格式")
+    if not isinstance(value, str) or len(value) != 10 or not (
+        (value[4] == "-" and value[7] == "-") or (value[4] == "/" and value[7] == "/")
+    ):
+        raise UploadError("--published-date 請使用 YYYY-MM-DD 或 YYYY/MM/DD 格式")
+    title = format_published_date(value.replace("/", "-"))
+    if title is None:
+        raise UploadError("--published-date 請使用 YYYY-MM-DD 或 YYYY/MM/DD 格式")
     return title
 
 
@@ -209,6 +213,27 @@ def create_youtube_client(client_secrets, token_path, no_browser=False):
     return build("youtube", "v3", credentials=credentials, cache_discovery=False)
 
 
+def api_error_detail(error):
+    status = getattr(getattr(error, "resp", None), "status", None)
+    detail = "HTTP {}".format(status) if status is not None else type(error).__name__
+    raw_content = getattr(error, "content", None)
+    if isinstance(raw_content, (bytes, bytearray)):
+        raw_content = raw_content.decode("utf-8", errors="replace")
+    if isinstance(raw_content, str) and raw_content.strip():
+        try:
+            payload = json.loads(raw_content).get("error", {})
+            if isinstance(payload, dict):
+                errors = payload.get("errors")
+                reason = errors[0].get("reason") if isinstance(errors, list) and errors and isinstance(errors[0], dict) else None
+                message = payload.get("message") if isinstance(payload.get("message"), str) else None
+                extra = ": ".join(part for part in (reason, message) if part)
+                if extra:
+                    return "{} - {}".format(detail, extra[:240])
+        except ValueError:
+            pass
+    return detail
+
+
 def upload_one(youtube, media_file_upload, video, playlist_id, title=None, description="",
                api_error_types=()):
     video_title = title or video.stem
@@ -230,9 +255,7 @@ def upload_one(youtube, media_file_upload, video, playlist_id, title=None, descr
             if progress is not None:
                 print("{}：上傳 {:.0%}".format(video.name, progress.progress()))
     except api_errors as error:
-        status = getattr(getattr(error, "resp", None), "status", None)
-        detail = "HTTP {}".format(status) if status is not None else type(error).__name__
-        raise UploadError("YouTube 影片上傳失敗：{} ({})".format(video.name, detail)) from error
+        raise UploadError("YouTube 影片上傳失敗：{} ({})".format(video.name, api_error_detail(error))) from error
     video_id = response.get("id") if isinstance(response, dict) else None
     if not isinstance(video_id, str) or not video_id:
         raise UploadError("YouTube 未回傳影片 ID；無法確認上傳結果：{}".format(video.name))
@@ -248,11 +271,9 @@ def upload_one(youtube, media_file_upload, video, playlist_id, title=None, descr
             },
         ).execute()
     except api_errors as error:
-        status = getattr(getattr(error, "resp", None), "status", None)
-        detail = "HTTP {}".format(status) if status is not None else type(error).__name__
         raise UploadError(
             "影片已上傳但加入播放清單失敗：{} (https://youtu.be/{})；{}"
-            .format(video.name, video_id, detail)
+            .format(video.name, video_id, api_error_detail(error))
         ) from error
     return {"file": str(video), "title": video_title, "videoId": video_id,
             "url": "https://youtu.be/{}".format(video_id), "privacyStatus": "unlisted",
@@ -268,7 +289,7 @@ def main(argv=None):
                         help="本機 OAuth token 檔（預設 data/youtube-oauth-token.json）")
     title_options = parser.add_mutually_exclusive_group()
     title_options.add_argument("--title", help="指定單支影片標題，覆蓋來源發布日期")
-    title_options.add_argument("--published-date", help="手動指定來源發布日期（YYYY-MM-DD），套用至所有影片")
+    title_options.add_argument("--published-date", help="手動指定來源發布日期（YYYY-MM-DD 或 YYYY/MM/DD），套用至所有影片")
     parser.add_argument("--description", default="", help="套用至所有影片的說明")
     parser.add_argument("--no-browser", action="store_true", help="不自動開啟瀏覽器，手動開啟 OAuth 網址")
     parser.add_argument("--dry-run", action="store_true", help="只列出影片，不執行授權或上傳")

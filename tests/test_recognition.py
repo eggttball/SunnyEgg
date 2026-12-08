@@ -546,6 +546,60 @@ class RecognitionTests(unittest.TestCase):
             analyze_video(Path('unused'), Engine(), [[1, 0]], 0.5, 0.5, 2, 2)
         self.assertTrue(capture.released)
 
+    def test_video_analysis_saves_highest_score_frame_as_386x684_cover(self):
+        class FakeFrame:
+            def __init__(self, tag, width=720, height=1280):
+                self.tag = tag
+                self.shape = (height, width, 3)
+            def copy(self):
+                return FakeFrame(self.tag, self.shape[1], self.shape[0])
+            def __getitem__(self, key):
+                y_slice, x_slice = key
+                h = y_slice.stop - y_slice.start
+                w = x_slice.stop - x_slice.start
+                return FakeFrame(self.tag, w, h)
+
+        frames = [FakeFrame('low'), FakeFrame('best'), FakeFrame('mid')]
+        scores = [[0.2, 0.8], [0.95, 0.1], [0.85, 0.1]]
+        resized_calls = []
+
+        class Capture:
+            def __init__(self): self.index = -1; self.released = False
+            def isOpened(self): return True
+            def get(self, key): return 10 if key == 1 else [0, 500, 1000][self.index]
+            def read(self):
+                self.index += 1
+                return (True, frames[self.index]) if self.index < len(frames) else (False, None)
+            def release(self): self.released = True
+
+        class CV:
+            CAP_PROP_FPS = 1
+            CAP_PROP_POS_MSEC = 2
+            INTER_AREA = 3
+            INTER_CUBIC = 2
+            def VideoCapture(self, path): return Capture()
+            def resize(self, frame, size, interpolation=None):
+                resized_calls.append((frame.tag, size))
+                return FakeFrame(frame.tag, size[0], size[1])
+            def imencode(self, ext, frame):
+                self.encoded_tag = frame.tag
+                self.encoded_size = (frame.shape[1], frame.shape[0])
+                return True, b'\x89PNG\r\n\x1a\nFAKE'
+
+        cv = CV()
+        class Engine:
+            def __init__(self): self.cv = cv
+            def describe(self, frame):
+                return [scores[frames.index(next(f for f in frames if f.tag == frame.tag))]]
+
+        with tempfile.TemporaryDirectory() as folder:
+            cover = Path(folder) / 'cover.png'
+            result = analyze_video(Path('unused'), Engine(), [[1, 0]], 0.5, 0.5, 0.2, 0, cover_output=cover)
+            self.assertEqual(result['state'], 'candidate')
+            self.assertEqual(cv.encoded_tag, 'best')
+            self.assertEqual(cv.encoded_size, (386, 684))
+            self.assertEqual(cover.read_bytes(), b'\x89PNG\r\n\x1a\nFAKE')
+
 
 if __name__ == '__main__':
     unittest.main()
