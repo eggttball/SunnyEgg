@@ -1117,7 +1117,8 @@ test('December 4 Reel has separate Facebook and edited-video links with its date
   const novemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 11 月</h3>');
   assert.ok(decemberStart >= 0 && novemberStart > decemberStart);
   const december = indexSource.slice(decemberStart, novemberStart);
-  const card = december.match(/<article class="featured-reel-link">([\s\S]*?)<\/article>/);
+  const card = [...december.matchAll(/<article class="featured-reel-link">([\s\S]*?)<\/article>/g)]
+    .find(([, content]) => content.includes('datetime="2026-12-04"'));
   assert.ok(card);
   assert.doesNotMatch(december, /<a class="featured-reel-link"/);
   assert.match(card[1], /<a class="featured-reel-card-edit" href="https?:\/\//);
@@ -1126,6 +1127,20 @@ test('December 4 Reel has separate Facebook and edited-video links with its date
   assert.match(december, /src="\/videos\/reel-preview-1544905431020646\.png"/);
   assert.match(december, /datetime="2026-12-04">2026年12月4日/);
   assert.match(december, /featured-reel-time">1:33/);
+});
+
+test('December 5 Reel links to YouTube by default and Facebook only through its button', () => {
+  const decemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 12 月</h3>');
+  const novemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 11 月</h3>');
+  assert.ok(decemberStart >= 0 && novemberStart > decemberStart);
+  const december = indexSource.slice(decemberStart, novemberStart);
+  const card = december.match(/<article class="featured-reel-link">([\s\S]*?)<\/article>/);
+  assert.ok(card);
+  assert.match(card[1], /featured-reel-card-edit" href="https:\/\/youtu\.be\/PrcmEQgoesw\?si=jg4_ytMxloO9J1RC"/);
+  assert.match(card[1], /featured-reel-watch" href="https:\/\/www\.facebook\.com\/reel\/1719882782823695"/);
+  assert.match(card[1], /src="\/videos\/reel-preview-1719882782823695\.png"/);
+  assert.match(card[1], /datetime="2026-12-05">2026年12月5日/);
+  assert.match(card[1], /featured-reel-time">3:17/);
 });
 
 test('every featured Reel card links to its edited video except the Facebook button', () => {
