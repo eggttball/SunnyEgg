@@ -80,6 +80,15 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 /* ==========================================================================
    Access gate — sunrise ticket
    ========================================================================== */
+.access-checking{
+  display:grid;min-height:100vh;place-content:center;justify-items:center;gap:14px;padding:24px;
+  background:linear-gradient(180deg,#fde9d2 0%,#fbd3ac 58%,#f6b183 100%);
+  color:var(--terra-deep);font-size:14px;font-weight:600;
+}
+.access-checking-indicator{
+  width:28px;height:28px;border:3px solid #fffaf080;border-top-color:var(--terra-deep);
+  border-radius:50%;animation:spin .8s linear infinite;
+}
 .access-gate{
   position:relative;isolation:isolate;overflow:hidden;
   display:grid;min-height:100vh;place-items:center;padding:96px 24px 48px;

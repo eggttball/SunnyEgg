@@ -60,16 +60,20 @@ let manualPhotoPollTimer = null;
 const cloud = window.SunnyEggCloud;
 const controlRequested = new URLSearchParams(window.location.search).get("ctrl") === "1";
 const appShell = document.querySelector("#page-top");
+const accessChecking = document.querySelector("#access-checking");
 const accessGate = document.querySelector("#access-gate");
 if (!cloud) {
   appShell.hidden = false;
+  accessChecking.hidden = true;
   accessGate.hidden = true;
 } else {
   const accessGranted = window.SunnyEggAccess?.isGranted() === true;
   appShell.hidden = !accessGranted;
-  accessGate.hidden = accessGranted;
+  accessChecking.hidden = accessGranted;
+  accessGate.hidden = true;
   window.addEventListener("sunnyegg-access-granted", () => {
     appShell.hidden = false;
+    accessChecking.hidden = true;
     accessGate.hidden = true;
     loadGallery();
   });

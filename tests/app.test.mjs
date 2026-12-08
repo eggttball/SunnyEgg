@@ -278,11 +278,13 @@ test('access gate hides the fixed account and only asks for its password', () =>
 test('hosted gallery remains gated and does not request photos until access is granted', async () => {
   const app = await runApp([photoPost(['candidate'])], {}, { cloud: true, accessGranted: false });
   assert.equal(app.document.querySelector('#page-top').hidden, true);
-  assert.equal(app.document.querySelector('#access-gate').hidden, false);
+  assert.equal(app.document.querySelector('#access-checking').hidden, false);
+  assert.equal(app.document.querySelector('#access-gate').hidden, true);
   assert.equal(app.requests.includes('/api/gallery'), false);
 
   await app.grantAccess();
   assert.equal(app.document.querySelector('#page-top').hidden, false);
+  assert.equal(app.document.querySelector('#access-checking').hidden, true);
   assert.equal(app.document.querySelector('#access-gate').hidden, true);
   assert.equal(app.requests.filter(url => url === '/api/gallery').length, 1);
   assert.equal(app.content.querySelectorAll('img').length, 1);

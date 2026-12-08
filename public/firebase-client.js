@@ -22,13 +22,15 @@ let sequence = 0, stopGallery = () => {}, stopControl = () => {}, stopApproval =
 const controlsRequested = new URLSearchParams(window.location.search).get('ctrl') === '1';
 const panel = document.querySelector('#admin-auth'), message = document.querySelector('#admin-auth-message');
 const login = document.querySelector('#admin-sign-in'), logout = document.querySelector('#admin-sign-out');
+const accessChecking = document.querySelector('#access-checking');
 const accessGate = document.querySelector('#access-gate'), accessForm = document.querySelector('#access-form');
 const accessPassword = document.querySelector('#access-password');
 const accessSubmit = document.querySelector('#access-submit'), accessStatus = document.querySelector('#access-status');
 const page = document.querySelector('#page-top');
 panel.hidden = !controlsRequested;
 page.hidden = true;
-accessGate.hidden = false;
+accessGate.hidden = true;
+accessChecking.hidden = false;
 const approval = document.createElement('section');
 approval.className = 'daily-approval'; approval.hidden = true;
 approval.setAttribute('aria-live', 'polite');
@@ -52,6 +54,7 @@ function showAccessGate(status = '') {
   stopGallery();
   stopGallery = () => {};
   page.hidden = true;
+  accessChecking.hidden = true;
   accessGate.hidden = false;
   accessStatus.textContent = status;
 }
@@ -60,6 +63,7 @@ function grantAccess(expiresAt) {
   const newlyGranted = !accessGranted;
   clearTimeout(accessTimer);
   accessGranted = true;
+  accessChecking.hidden = true;
   accessGate.hidden = true;
   page.hidden = false;
   accessStatus.textContent = '';

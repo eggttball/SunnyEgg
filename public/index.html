@@ -12,7 +12,11 @@
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <section id="access-gate" class="access-gate" aria-labelledby="access-title">
+    <section id="access-checking" class="access-checking" role="status" aria-live="polite">
+      <span class="access-checking-indicator" aria-hidden="true"></span>
+      <span>正在確認相簿登入…</span>
+    </section>
+    <section id="access-gate" class="access-gate" aria-labelledby="access-title" hidden>
       <span class="access-sun" aria-hidden="true"></span>
       <form id="access-form" class="access-card">
         <span class="access-egg" aria-hidden="true"><span class="access-egg-yolk"></span></span>
