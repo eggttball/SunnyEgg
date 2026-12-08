@@ -4,7 +4,7 @@
 
 The gallery can run on Firebase Hosting, with selected photos stored in the private SunnyEggMedia GitHub repository and copied to public Hosting during deployment, plus Google sign-in for administrator controls. No Blaze, Firebase Storage or Cloud Functions are required. Facebook fetching and recognition run on a local worker. See [Firebase deployment and worker setup](docs/firebase.md) for project setup, existing-photo migration and GitHub push deployment.
 
-SunnyEgg is a local photo gallery and processing tool for photos from a Facebook Page. It can discover posts with a dedicated browser profile, download photo attachments through the Graph API, compare them with locally stored reference photos, and show selected photos in a local web page. Video processing is outside the current workflow.
+SunnyEgg is a local photo gallery and media-processing tool for content from a Facebook Page. It can discover posts with a dedicated browser profile, download photo attachments through the Graph API, compare media with locally stored reference photos, and show selected photos in a local web page. Video clips can also be exported locally and optionally uploaded to a YouTube playlist.
 
 ## Run locally
 
@@ -79,6 +79,49 @@ Run only one of the environment-creation options above, then install the optiona
 ```
 
 Download the YuNet and SFace ONNX model files described in [data/models/README.md](data/models/README.md) into `data/models/`. Put reference photos in `data/reference-child/`. Existing models and reference photos can be retained when migrating; those files stay local and are ignored by Git.
+
+### Upload clips to YouTube
+
+The optional `scripts/upload_youtube.py` script uploads local MP4 clips to a
+YouTube playlist as **unlisted** videos. Unlisted videos are not searchable, but
+anyone with a video link can watch or share them. Review clips before uploading.
+The uploader does not make videos public.
+
+1. In Google Cloud Console, create/select a project, enable **YouTube Data API
+   v3**, configure the OAuth consent screen, and create an OAuth client ID of
+   type **Desktop app**. Download its JSON file to
+   `data/youtube-client-secret.json`. If the consent screen is in testing mode,
+   add the Google account you will use as a test user. Do not commit or share
+   the client file.
+2. Find the playlist ID in its YouTube URL (the value after `list=`). Sign in
+   during authorization with the Google account/channel that owns or can edit
+   that playlist.
+3. Install uploader dependencies once:
+
+   ```bash
+   .venv/bin/python -m pip install -r requirements-youtube.txt
+   ```
+
+4. Preview which clips will be uploaded, then run the upload command:
+
+   ```bash
+   .venv/bin/python scripts/upload_youtube.py --playlist-id 'PLAYLIST_ID' --dry-run data/clips/BATCH_ID
+   .venv/bin/python scripts/upload_youtube.py --playlist-id 'PLAYLIST_ID' data/clips/BATCH_ID
+   ```
+
+   A single MP4 path can be supplied instead of a batch directory. The first
+   upload opens Google OAuth authorization; the refresh token is saved locally
+   to `data/youtube-oauth-token.json` with owner-only permissions. Both files
+   are covered by the existing `data/` Git ignore rules. You can also pass
+   several MP4 paths in one command. Clips under `data/clips/` get a title from
+   their source post's `publishedAt` date in `YYYY/MM/DD` format. If the
+   manifest has no date for a clip, pass `--published-date YYYY-MM-DD`; clips
+   outside `data/clips/` keep their filename as the default title. `--title`
+   remains available to explicitly override the title for one video. The script
+   uploads sequentially and prints each resulting YouTube link. A playlist
+   insertion failure is reported separately because the video may already have
+   uploaded. Running the command again uploads new copies; check the printed
+   links before retrying a partial batch.
 
 If `.env` is missing, copy `.env.example` to `.env` and set the Facebook API values required for the Page and Meta app you use. Keep an existing `.env` when migrating. Keep tokens and app secrets private.
 
