@@ -134,7 +134,7 @@ async function runApp(posts, extra = {}, manual = {}) {
   });
   const filters = initialNodes.filter(node => node.dataset.filter);
   const reels = (manual.reels || []).map(({ id, date }) => {
-    const heading = new Node('h3'), grid = new Node('div'), link = new Node('a');
+    const heading = new Node('h3'), grid = new Node('div'), link = new Node('article');
     const time = new Node('time'), image = new Node('img');
     heading.className = 'featured-reel-month';
     grid.className = 'featured-reel-grid';
@@ -144,7 +144,7 @@ async function runApp(posts, extra = {}, manual = {}) {
     time.setAttribute('datetime', date);
     image.setAttribute('src', `/videos/reel-preview-${id}.png`);
     link.querySelector = selector => selector.startsWith('time.') ? time : selector === 'img[src]' ? image : null;
-    grid.querySelectorAll = selector => selector === 'a.featured-reel-link' ? [link] : [];
+    grid.querySelectorAll = selector => selector === '.featured-reel-link' ? [link] : [];
     return { heading, grid, link, time };
   });
   const matches = (node, selector) => selector.startsWith('#') ? node.attributes.id === selector.slice(1)
@@ -157,7 +157,7 @@ async function runApp(posts, extra = {}, manual = {}) {
       if (selector === '[data-filter]') return filters;
       if (selector === '#featured-reel time.featured-reel-date[datetime]') return reels.map(reel => reel.time);
       if (selector === '#featured-reel .featured-reel-grid') return reels.map(reel => reel.grid);
-      if (selector === '#featured-reel a.featured-reel-link') return reels.map(reel => reel.link);
+      if (selector === '#featured-reel .featured-reel-link') return reels.map(reel => reel.link);
       return initialNodes.filter(node => matches(node, selector));
     },
   };
@@ -1112,15 +1112,30 @@ test('direct featured Reel links are restored after gallery content loads', asyn
   assert.equal(document.querySelector('#featured-reel').scrollIntoViewOptions.block, 'start');
 });
 
-test('December 4 Reel links to Facebook with its date, duration, and local preview', () => {
+test('December 4 Reel has separate Facebook and edited-video links with its date, duration, and local preview', () => {
   const decemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 12 月</h3>');
   const novemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 11 月</h3>');
   assert.ok(decemberStart >= 0 && novemberStart > decemberStart);
   const december = indexSource.slice(decemberStart, novemberStart);
-  assert.match(december, /href="https:\/\/www\.facebook\.com\/reel\/1544905431020646"/);
+  const card = december.match(/<article class="featured-reel-link">([\s\S]*?)<\/article>/);
+  assert.ok(card);
+  assert.doesNotMatch(december, /<a class="featured-reel-link"/);
+  assert.match(card[1], /<a class="featured-reel-card-edit" href="https?:\/\//);
+  assert.match(card[1], /<a class="featured-reel-watch" href="https:\/\/www\.facebook\.com\/reel\/1544905431020646"/);
+  assert.doesNotMatch(card[1], /class="featured-reel-edit"/);
   assert.match(december, /src="\/videos\/reel-preview-1544905431020646\.png"/);
   assert.match(december, /datetime="2026-12-04">2026年12月4日/);
   assert.match(december, /featured-reel-time">1:33/);
+});
+
+test('every featured Reel card links to its edited video except the Facebook button', () => {
+  const cards = [...indexSource.matchAll(/<article class="featured-reel-link">([\s\S]*?)<\/article>/g)];
+  assert.ok(cards.length > 0);
+  for (const [, card] of cards) {
+    const destinations = ['featured-reel-card-edit', 'featured-reel-watch']
+      .map(className => card.match(new RegExp(`<a class="${className}" href="([^"]+)"`))?.[1]);
+    assert.ok(destinations.every(Boolean));
+  }
 });
 
 test('unprocessed photos stay out of candidates but remain available for inspection', async () => {

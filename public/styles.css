@@ -592,6 +592,8 @@ select{max-width:220px;padding:9px 12px;border:2px solid var(--line);border-radi
 .featured-reel-link:nth-child(even){transform:rotate(1.1deg)}
 .featured-reel-link:nth-child(3n){transform:rotate(-.3deg)}
 .featured-reel-link:hover{z-index:2;transform:rotate(0) translateY(-6px);box-shadow:0 22px 36px rgba(58,36,24,.32)}
+.featured-reel-card-edit{position:absolute;inset:0;z-index:1;border-radius:inherit}
+.featured-reel-card-edit:focus-visible{outline:2px solid var(--butter);outline-offset:3px}
 .featured-reel-image{position:relative;display:block;overflow:hidden;border-radius:4px;background:#2a1810}
 .featured-reel-image img{display:block;width:100%;height:auto;transition:transform .4s ease,filter .3s ease}
 .featured-reel-link:hover .featured-reel-image img{transform:scale(1.04);filter:saturate(1.1)}
@@ -604,12 +606,14 @@ select{max-width:220px;padding:9px 12px;border:2px solid var(--line);border-radi
   color:var(--terra-deep);font-size:14px;opacity:.3;
   transition:opacity .25s ease,transform .35s cubic-bezier(.3,1.6,.5,1);
 }
-.featured-reel-link:hover .featured-reel-play,.featured-reel-link:focus-visible .featured-reel-play{opacity:.85;transform:translate(-50%,-50%) rotate(8deg) scale(1.1)}
+.featured-reel-link:hover .featured-reel-play,.featured-reel-link:focus-within .featured-reel-play{opacity:.85;transform:translate(-50%,-50%) rotate(8deg) scale(1.1)}
 .featured-reel-caption{display:grid;gap:6px;padding:12px 4px 10px;color:#f3d5bb;font-size:11px}
 .featured-reel-date{color:#fff4e6;font-size:12px;font-weight:700;letter-spacing:.5px}
 .featured-reel-details{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .featured-reel-time{flex-shrink:0;padding:2px 8px;border-radius:999px;background:var(--butter);color:var(--cocoa);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
-.featured-reel-watch{color:#ffc79e;font-size:11px;font-weight:600;white-space:nowrap}
+.featured-reel-actions{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:4px 10px;pointer-events:none}
+.featured-reel-watch{position:relative;color:#ffc79e;font-size:11px;font-weight:600;pointer-events:auto;text-decoration:none;white-space:nowrap}
+.featured-reel-watch:focus-visible{outline:2px solid var(--butter);outline-offset:3px;border-radius:2px}
 
 /* ---------- Footer ---------- */
 .main-footer{display:flex;align-items:center;justify-content:center;gap:15px;margin-top:20px;padding:28px 0 40px;border-top:2px dashed var(--line);color:var(--muted);font-size:11px}

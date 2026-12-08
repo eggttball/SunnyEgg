@@ -676,7 +676,7 @@ function dateInSelectedRange(value, includedMonths) {
 function updateFeaturedReels(includedMonths) {
   for (const grid of document.querySelectorAll("#featured-reel .featured-reel-grid")) {
     let visible = 0;
-    for (const link of grid.querySelectorAll("a.featured-reel-link")) {
+    for (const link of grid.querySelectorAll(".featured-reel-link")) {
       const date = link.querySelector("time.featured-reel-date")?.getAttribute("datetime");
       link.hidden = !dateInSelectedRange(date, includedMonths);
       if (!link.hidden) visible++;
@@ -944,7 +944,7 @@ function downloadableImages() {
       add(url, `日常相簿/${date}_${archiveSegment(post.id, "貼文")}/${filename}`);
     }
   }
-  document.querySelectorAll("#featured-reel a.featured-reel-link").forEach(link => {
+  document.querySelectorAll("#featured-reel .featured-reel-link").forEach(link => {
     const date = link.querySelector("time.featured-reel-date")?.getAttribute("datetime");
     if (!dateInSelectedRange(date, includedMonths)) return;
     const image = link.querySelector("img[src]");
