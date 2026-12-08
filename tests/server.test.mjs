@@ -82,6 +82,7 @@ async function fixture(t, manifest = { version: 1, posts: [], fetchStatus: { sta
     const body = Buffer.concat(response.chunks);
     return { status: response.statusCode, headers: { get: name => response.headers.get(name.toLowerCase()) }, text: async () => body.toString(), json: async () => JSON.parse(body.toString()) };
   };
+  request.root = root;
   request.readManifest = async () => JSON.parse(await readFile(join(root, 'data/manifest.json'), 'utf8'));
   return request;
 }
@@ -164,6 +165,12 @@ test('featured Reel screenshot is served from the videos folder as a local PNG',
     assert.equal(await response.text(), expectedBody);
   }
   assert.equal((await request('/videos/other.png')).status, 404);
+  assert.equal((await request('/videos/reel-preview-abc.png')).status, 404);
+  await writeFile(join(request.root, 'data/videos/reel-preview-999888777.png'), 'dynamic preview image');
+  const dynamic = await request('/videos/reel-preview-999888777.png');
+  assert.equal(dynamic.status, 200);
+  assert.equal(dynamic.headers.get('content-type'), 'image/png');
+  assert.equal(await dynamic.text(), 'dynamic preview image');
 });
 
 test('video range requests return exact bytes and content range', async t => {

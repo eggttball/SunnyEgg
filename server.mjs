@@ -188,47 +188,7 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
       };
       if (Object.hasOwn(frontend, pathname)) {
         base = resolve(canonicalRoot, 'public'); requested = frontend[pathname];
-      } else if ([
-        '/videos/reel-preview-1100691782286606.png',
-        '/videos/reel-preview-1339876351195289.png',
-        '/videos/reel-preview-1773163440377825.png',
-        '/videos/reel-preview-937948318677667.png',
-        '/videos/reel-preview-1806531354048956.png',
-        '/videos/reel-preview-903582822465647.png',
-        '/videos/reel-preview-2527548014395658.png',
-        '/videos/reel-preview-3297682083753020.png',
-        '/videos/reel-preview-1805823967431898.png',
-        '/videos/reel-preview-1080426524382290.png',
-        '/videos/reel-preview-1552014866672668.png',
-        '/videos/reel-preview-1040831982266781.png',
-        '/videos/reel-preview-2050013938954181.png',
-        '/videos/reel-preview-29332162693038390.png',
-        '/videos/reel-preview-1432098005439083.png',
-        '/videos/reel-preview-1088176466954558.png',
-        '/videos/reel-preview-2573025866495924.png',
-        '/videos/reel-preview-1337880621566396.png',
-        '/videos/reel-preview-1654439280058095.png',
-        '/videos/reel-preview-1058278247033893.png',
-        '/videos/reel-preview-1440163914707809.png',
-        '/videos/reel-preview-2732301620498229.png',
-        '/videos/reel-preview-1779236186532599.png',
-        '/videos/reel-preview-1116661877523928.png',
-        '/videos/reel-preview-1112588391362246.png',
-        '/videos/reel-preview-28668953862727878.png',
-        '/videos/reel-preview-2252813088783545.png',
-        '/videos/reel-preview-1798583168093142.png',
-        '/videos/reel-preview-2313281846123054.png',
-        '/videos/reel-preview-28764713579817150.png',
-        '/videos/reel-preview-5180221248871622.png',
-        '/videos/reel-preview-1112992241636644.png',
-        '/videos/reel-preview-1116863057605773.png',
-        '/videos/reel-preview-1936482447517855.png',
-        '/videos/reel-preview-1137963219040427.png',
-        '/videos/reel-preview-1531912315651021.png',
-        '/videos/reel-preview-2319858155320220.png',
-        '/videos/reel-preview-1544905431020646.png',
-        '/videos/reel-preview-1719882782823695.png',
-      ].includes(pathname)) {
+      } else if (/^\/videos\/reel-preview-\d+\.png$/.test(pathname)) {
         base = resolve(canonicalRoot, 'data/videos'); requested = pathname.slice('/videos/'.length);
       } else if (pathname.startsWith('/media/')) {
         base = resolve(canonicalRoot, 'data/media'); requested = pathname.slice(7);
