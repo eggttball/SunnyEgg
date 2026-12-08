@@ -123,6 +123,16 @@ The uploader does not make videos public.
    uploaded. Running the command again uploads new copies; check the printed
    links before retrying a partial batch.
 
+### End-to-end Facebook Reel pipeline
+
+Run the full workflow (download via `yt-dlp`, import, face recognition with a 386×684 best-match cover, clip, upload the longest clip to YouTube, and update `public/index.html`) in one command:
+
+```bash
+.venv/bin/python scripts/reel_pipeline.py "https://www.facebook.com/reel/REEL_ID"
+```
+
+Optional flags: `--published-date YYYY/MM/DD` (used only if the date cannot be extracted from Facebook metadata or an existing card, otherwise prompts interactively), `--playlist-id` (defaults to `PLMPYgKsLDG7w`), and `--dry-run`. Run `npm run build` afterward when deploying to Firebase Hosting.
+
 If `.env` is missing, copy `.env.example` to `.env` and set the Facebook API values required for the Page and Meta app you use. Keep an existing `.env` when migrating. Keep tokens and app secrets private.
 
 The browser collector needs its own local sign-in. On WSL, the login command opens a Linux Chromium window through WSLg; use a WSL 2 installation with GUI support. If GUI support is missing, run `wsl --update` from Windows PowerShell and restart WSL before attempting login.

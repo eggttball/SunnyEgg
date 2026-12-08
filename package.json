@@ -17,7 +17,8 @@
     "firebase:finalize": "node scripts/firebase-deploy.mjs --finalize",
     "firebase:schedule": "node scripts/firebase-worker.mjs --schedule-only",
     "firebase:media-init": "node scripts/firebase-media-init.mjs",
-    "firebase:test-rules": "firebase emulators:exec --project demo-sunnyegg --only firestore \"node --test tests/firebase-rules.test.mjs\""
+    "firebase:test-rules": "firebase emulators:exec --project demo-sunnyegg --only firestore \"node --test tests/firebase-rules.test.mjs\"",
+    "reel:pipeline": ".venv/bin/python scripts/reel_pipeline.py"
   },
   "dependencies": {
     "firebase": "12.14.0",
