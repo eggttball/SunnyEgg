@@ -175,7 +175,7 @@ class ReelPipelineTests(unittest.TestCase):
                 return {"id": "post-5347c4e8aaef473c8d47bf73bbce3553"}
 
             def fake_recognizer(r, **kwargs):
-                self.assertEqual(kwargs.get("threshold"), 0.8)
+                self.assertEqual(kwargs.get("threshold"), 0.7)
                 self.assertEqual(kwargs.get("sample_interval"), 0.1)
                 self.assertEqual(kwargs.get("padding"), 0.02)
                 self.assertEqual(kwargs.get("gap"), 5.0)
@@ -470,6 +470,22 @@ class ReelPipelineTests(unittest.TestCase):
                 progress_fn=lambda _: None,
             )
             self.assertEqual(reran, ["recognize", "clip", "merge", "upload"])
+
+    def test_find_existing_clipped_video_prefers_merged_candidate_even_for_single_clip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            batch = root / "data/clips/batch-single"
+            batch.mkdir(parents=True)
+            (batch / "candidate-001.mp4").write_bytes(MP4)
+            (batch / "merged-candidate.mp4").write_bytes(MP4)
+            post = {
+                "id": "post-single",
+                "recognition": {"state": "complete", "results": []},
+                "clips": [{"id": "c1", "path": "clips/batch-single/candidate-001.mp4", "start": 0.0, "end": 8.0}],
+            }
+            found = reel_pipeline.find_existing_clipped_video(root, post)
+            self.assertIsNotNone(found)
+            self.assertEqual(found[0].name, "merged-candidate.mp4")
 
 
 if __name__ == "__main__":
