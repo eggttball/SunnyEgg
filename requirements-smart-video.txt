@@ -1,0 +1,9 @@
+# Optional GPU smart-video recognition dependencies (shot + YOLO BoT-SORT + InsightFace + Re-ID)
+# Install explicitly into .venv: .venv/bin/pip install -r requirements-smart-video.txt
+numpy>=1.24,<2.3
+torch
+torchvision
+ultralytics
+lap
+insightface
+onnxruntime-gpu
