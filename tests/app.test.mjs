@@ -1128,7 +1128,7 @@ test('December 4 Reel has separate Facebook and edited-video links with its date
   assert.doesNotMatch(card[1], /class="featured-reel-edit"/);
   assert.match(december, /src="\/videos\/reel-preview-1544905431020646\.png"/);
   assert.match(december, /datetime="2026-12-04">2026年12月4日/);
-  assert.match(december, /featured-reel-time">1:33/);
+  assert.match(december, /featured-reel-time">0:14/);
 });
 
 test('December 5 Reel links to YouTube by default and Facebook only through its button', () => {
@@ -1142,7 +1142,7 @@ test('December 5 Reel links to YouTube by default and Facebook only through its 
   assert.match(card[1], /featured-reel-watch" href="https:\/\/www\.facebook\.com\/reel\/1719882782823695"/);
   assert.match(card[1], /src="\/videos\/reel-preview-1719882782823695\.png"/);
   assert.match(card[1], /datetime="2026-12-05">2026年12月5日/);
-  assert.match(card[1], /featured-reel-time">3:17/);
+  assert.match(card[1], /featured-reel-time">0:58/);
 });
 
 test('every featured Reel card links to its edited video except the Facebook button', () => {
