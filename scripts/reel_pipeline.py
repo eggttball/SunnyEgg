@@ -32,6 +32,10 @@ DEFAULT_SAMPLE_INTERVAL = 0.1
 DEFAULT_PADDING = 0.02
 DEFAULT_GAP = 5.0
 DEFAULT_MIN_CLIP_SECONDS = 3.0
+DEFAULT_VIDEO_ENGINE = "smart"
+DEFAULT_SMART_FACE_THRESHOLD = None
+DEFAULT_REID_THRESHOLD = 0.72
+DEFAULT_REID_MARGIN = 0.06
 COVER_SIZE = (386, 684)
 TAIPEI_TZ = timezone(timedelta(hours=8))
 META_PREFIX = "SUNNYEGG_META\t"
@@ -653,6 +657,11 @@ def run_pipeline(
     no_browser=False,
     dry_run=False,
     force_reprocess=False,
+    video_engine=DEFAULT_VIDEO_ENGINE,
+    face_threshold=DEFAULT_SMART_FACE_THRESHOLD,
+    reid_threshold=DEFAULT_REID_THRESHOLD,
+    reid_margin=DEFAULT_REID_MARGIN,
+    enable_reid=True,
     downloader=None,
     importer=None,
     recognizer=None,
@@ -744,7 +753,8 @@ def run_pipeline(
             log("[3/6] 已找到先前的辨識紀錄，略過重新辨識")
             log(f"[4/6] 已找到先前剪輯／合併的影片，略過重新剪輯：{upload_video_path.name}（總長 {duration_text}）")
         else:
-            log(f"[3/6] 正在進行人臉辨識並擷取最佳封面（門檻 {threshold}、取樣 {sample_interval}s）...")
+            mode_label = "智慧辨識（切鏡+追蹤+ArcFace+衣著Re-ID）" if video_engine == "smart" else f"傳統辨識（門檻 {threshold}、取樣 {sample_interval}s）"
+            log(f"[3/6] 正在進行人臉辨識並擷取最佳封面（{mode_label}）...")
             recognize_fn = recognizer or recognize_module.recognize
             recognize_fn(
                 root,
@@ -755,6 +765,12 @@ def run_pipeline(
                 gap=gap,
                 cover_output=temp_cover,
                 cover_size=COVER_SIZE,
+                video_engine=video_engine,
+                face_threshold=face_threshold,
+                reid_threshold=reid_threshold,
+                reid_margin=reid_margin,
+                enable_reid=enable_reid,
+                progress_fn=log,
             )
             cover_state = "已擷取暫存封面" if temp_cover.is_file() else "尚未產生封面，將改用剪輯影格"
             log(f"[3/6] 辨識完成（{cover_state}）")
@@ -880,6 +896,11 @@ def main(argv=None):
     parser.add_argument("--token-file", type=Path, help="YouTube OAuth token 檔路徑")
     parser.add_argument("--no-browser", action="store_true", help="不自動開啟瀏覽器，手動開啟 OAuth 網址")
     parser.add_argument("--force-reprocess", action="store_true", help="強迫重新執行人臉辨識與剪輯（即使先前已辨識並剪輯過）")
+    parser.add_argument("--video-engine", choices=("smart", "legacy"), default=DEFAULT_VIDEO_ENGINE, help="影片辨識引擎（預設 smart）")
+    parser.add_argument("--face-threshold", type=float, default=DEFAULT_SMART_FACE_THRESHOLD, help="smart 引擎的 ArcFace 人臉門檻")
+    parser.add_argument("--reid-threshold", type=float, default=DEFAULT_REID_THRESHOLD, help="smart 引擎的衣著 Re-ID 相似度門檻（預設 0.72）")
+    parser.add_argument("--reid-margin", type=float, default=DEFAULT_REID_MARGIN, help="smart 引擎 Re-ID 相較負例的最小差距（預設 0.06）")
+    parser.add_argument("--no-reid", action="store_true", help="停用全程背影衣著 Re-ID")
     parser.add_argument("--dry-run", action="store_true", help="執行至剪輯與合併為止，不上傳 YouTube 也不修改 public/index.html")
     args = parser.parse_args(argv)
     try:
@@ -901,6 +922,11 @@ def main(argv=None):
             no_browser=args.no_browser,
             dry_run=args.dry_run,
             force_reprocess=args.force_reprocess,
+            video_engine=args.video_engine,
+            face_threshold=args.face_threshold,
+            reid_threshold=args.reid_threshold,
+            reid_margin=args.reid_margin,
+            enable_reid=not args.no_reid,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0

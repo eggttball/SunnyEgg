@@ -140,7 +140,8 @@ def merge_intervals(segments, duration, gap=0):
     for segment in segments:
         if not isinstance(segment, dict):
             continue
-        start, end, score = (finite_number(segment.get(key)) for key in ("start", "end", "score"))
+        raw_score = segment.get("score") if segment.get("score") is not None else segment.get("peakScore")
+        start, end, score = finite_number(segment.get("start")), finite_number(segment.get("end")), finite_number(raw_score)
         if start is None or end is None or score is None:
             continue
         start, end = max(0.0, start), min(duration, end)

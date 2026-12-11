@@ -179,6 +179,8 @@ class ReelPipelineTests(unittest.TestCase):
                 self.assertEqual(kwargs.get("sample_interval"), 0.1)
                 self.assertEqual(kwargs.get("padding"), 0.02)
                 self.assertEqual(kwargs.get("gap"), 5.0)
+                self.assertEqual(kwargs.get("video_engine"), "smart")
+                self.assertEqual(kwargs.get("enable_reid"), True)
                 cover = kwargs["cover_output"]
                 cover.parent.mkdir(parents=True, exist_ok=True)
                 cover.write_bytes(PNG_HEADER + b"cover-bytes")

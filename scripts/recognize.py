@@ -399,9 +399,15 @@ def analyze_video(path, engine, references, threshold, sample_interval, padding,
 
 
 def recognize(root, post_id=None, threshold=0.5, sample_interval=0.5, padding=2, gap=2,
-              photos_only=False, cover_output=None, cover_size=(386, 684)):
+              photos_only=False, cover_output=None, cover_size=(386, 684),
+              video_engine='smart', face_threshold=None, reid_threshold=0.72,
+              reid_margin=0.06, enable_reid=True, progress_fn=None):
     if finite_number(threshold) is None or not 0 < threshold <= 1:
         raise MediaError('threshold 必須大於 0 且不超過 1')
+    if video_engine not in ('smart', 'legacy'):
+        raise MediaError('video-engine 必須是 smart 或 legacy')
+    if face_threshold is not None and (finite_number(face_threshold) is None or not 0 < face_threshold <= 1):
+        raise MediaError('face-threshold 必須大於 0 且不超過 1')
     if not photos_only:
         if finite_number(sample_interval) is None or sample_interval <= 0:
             raise MediaError('sample-interval 必須大於 0')
@@ -416,22 +422,56 @@ def recognize(root, post_id=None, threshold=0.5, sample_interval=0.5, padding=2,
         if photos_only:
             raise MediaError('尚未有可分析的本機照片素材')
         raise MediaError('尚未有可分析的本機素材；Facebook 內嵌影片不需要內容辨識')
+
+    has_images = any(asset.get('type') == 'image' for post in posts for asset in post.get('assets', []))
+    has_videos = (not photos_only) and any(asset.get('type') == 'video' for post in posts for asset in post.get('assets', []))
+
     reference_threshold_margin = load_reference_threshold_margin(root)
-    paths, models = check_inputs(root)
-    engine = FaceEngine(models)
-    engine.reference_threshold_margin = reference_threshold_margin
+    engine = None
     references = []
-    for index, path in enumerate(paths, 1):
-        features = engine.describe_file(path)
-        if len(features) != 1:
-            raise MediaError('第 {} 張參考照片需只有一張清楚可辨識的人臉，目前偵測到 {} 張'.format(index, len(features)))
-        references.append(features[0])
-    profile = prepare_reference_profile(references, threshold, reference_threshold_margin)
-    engine.negative_profile = load_negative_profile(root, engine)
+    profile = None
+    if has_images or (has_videos and video_engine == 'legacy'):
+        paths, models = check_inputs(root)
+        engine = FaceEngine(models)
+        engine.reference_threshold_margin = reference_threshold_margin
+        for index, path in enumerate(paths, 1):
+            features = engine.describe_file(path)
+            if len(features) != 1:
+                raise MediaError('第 {} 張參考照片需只有一張清楚可辨識的人臉，目前偵測到 {} 張'.format(index, len(features)))
+            references.append(features[0])
+        profile = prepare_reference_profile(references, threshold, reference_threshold_margin)
+        engine.negative_profile = load_negative_profile(root, engine)
+
+    smart_engine = None
+    smart_refs = []
+    smart_negs = []
+    effective_face_threshold = face_threshold
+    if has_videos and video_engine == 'smart':
+        import smart_video
+
+        ref_paths = reference_files(root)
+        if not ref_paths:
+            raise MediaError('請先把孩子的參考照片放入 data/reference-child/（JPG、PNG 或 WebP）')
+        if effective_face_threshold is None:
+            effective_face_threshold = smart_video.DEFAULT_FACE_THRESHOLD
+        smart_engine = smart_video.SmartVideoEngine(root, enable_reid=enable_reid)
+        smart_refs = smart_engine.extract_reference_embeddings(ref_paths)
+        smart_negs = smart_engine.extract_negative_embeddings(_negative_images(root))
+        if profile is None:
+            usable_idx = smart_video.calibrate_arcface_references(smart_refs)
+            profile = {
+                'method': 'arcface_top_k',
+                'referenceCount': len(smart_refs),
+                'usableReferenceCount': len(usable_idx),
+                'excludedReferenceCount': len(smart_refs) - len(usable_idx),
+                'effectiveThreshold': float(effective_face_threshold),
+            }
+
     count = 0
     for post in posts:
         results = []
         counts = {'inspected': 0, 'candidate': 0, 'noMatch': 0, 'noFace': 0}
+        post_has_video = False
         for asset in post.get('assets', []):
             if photos_only and asset.get('type') != 'image':
                 continue
@@ -441,23 +481,43 @@ def recognize(root, post_id=None, threshold=0.5, sample_interval=0.5, padding=2,
                 counts['inspected'] += 1
                 counts[{'candidate': 'candidate', 'no_match': 'noMatch', 'no_face': 'noFace'}[result['state']]] += 1
             elif asset.get('type') == 'video':
-                result = analyze_video(path, engine, references, threshold, sample_interval, padding, gap,
-                                       cover_output=cover_output, cover_size=cover_size)
+                post_has_video = True
+                if video_engine == 'smart':
+                    result = smart_engine.analyze_video(
+                        path,
+                        smart_refs,
+                        negative_embeddings=smart_negs,
+                        face_threshold=effective_face_threshold,
+                        padding=padding,
+                        gap=gap,
+                        reid_threshold=reid_threshold,
+                        reid_margin=reid_margin,
+                        cover_output=cover_output,
+                        cover_size=cover_size,
+                        progress_fn=progress_fn,
+                    )
+                else:
+                    result = analyze_video(path, engine, references, threshold, sample_interval, padding, gap,
+                                           cover_output=cover_output, cover_size=cover_size)
             else:
                 raise MediaError('不支援的素材類型')
             results.append({'assetId': asset['id'], **result})
-        record = {'state': 'complete', 'message': '已以 {} 張參考照片完成候選比對；需要家長確認，未命中不代表孩子未出現。'.format(len(references)),
-                  'processedAt': datetime.now(timezone.utc).isoformat(), 'referenceCount': len(references),
-                  'threshold': threshold, 'counts': counts, 'results': results,
+        ref_total = profile['referenceCount'] if profile else len(references)
+        record = {'state': 'complete', 'message': '已以 {} 張參考照片完成候選比對；需要家長確認，未命中不代表孩子未出現。'.format(ref_total),
+                  'processedAt': datetime.now(timezone.utc).isoformat(), 'referenceCount': ref_total,
+                  'threshold': effective_face_threshold if (post_has_video and video_engine == 'smart') else threshold,
+                  'counts': counts, 'results': results,
                   **{key: profile[key] for key in ('method', 'usableReferenceCount',
                                                    'excludedReferenceCount', 'effectiveThreshold')}}
         if 'referenceThresholdMargin' in profile:
             record['referenceThresholdMargin'] = profile['referenceThresholdMargin']
-        if engine.negative_profile['exampleCount']:
+        if engine is not None and engine.negative_profile['exampleCount']:
             record.update(negativeExampleCount=engine.negative_profile['exampleCount'],
                           negativeFaceCount=engine.negative_profile['faceCount'])
         if not photos_only:
             record['sampleInterval'] = sample_interval
+        if post_has_video:
+            record['videoEngine'] = video_engine
         with manifest_lock(root):
             manifest = load_manifest(root)
             current = next((item for item in manifest['posts'] if item.get('id') == post['id']), None)
@@ -482,11 +542,23 @@ def main():
     parser.add_argument('--save-cover', type=Path, help='將影片辨識度最高的影格儲存為 PNG 封面圖')
     parser.add_argument('--cover-width', type=int, default=386, help='封面圖寬度（px），預設 386')
     parser.add_argument('--cover-height', type=int, default=684, help='封面圖高度（px），預設 684')
+    parser.add_argument('--video-engine', choices=('smart', 'legacy'), default='smart',
+                        help='影片辨識引擎：smart（切鏡+YOLO追蹤+InsightFace+衣著Re-ID，預設）或 legacy（舊版 YuNet+SFace）')
+    parser.add_argument('--face-threshold', type=float, default=None,
+                        help='smart 引擎的 ArcFace 人臉門檻（預設使用 smart_video 校準值）')
+    parser.add_argument('--reid-threshold', type=float, default=0.72,
+                        help='smart 引擎的同支影片衣著 Re-ID 相似度門檻（預設 0.72）')
+    parser.add_argument('--reid-margin', type=float, default=0.06,
+                        help='smart 引擎 Re-ID 相較於其他小孩負例的最小優勢差距（預設 0.06）')
+    parser.add_argument('--no-reid', action='store_true', help='停用 smart 引擎的全程背影衣著 Re-ID')
     args = parser.parse_args()
     try:
         recognize(ROOT, args.post_id, args.threshold, args.sample_interval, args.padding, args.gap,
                   photos_only=args.photos_only, cover_output=args.save_cover,
-                  cover_size=(args.cover_width, args.cover_height))
+                  cover_size=(args.cover_width, args.cover_height),
+                  video_engine=args.video_engine, face_threshold=args.face_threshold,
+                  reid_threshold=args.reid_threshold, reid_margin=args.reid_margin,
+                  enable_reid=not args.no_reid)
     except MediaError as error:
         print('辨識尚未完成：{}'.format(error), file=sys.stderr)
         return 2
