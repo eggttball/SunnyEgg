@@ -175,7 +175,7 @@ class ReelPipelineTests(unittest.TestCase):
                 return {"id": "post-5347c4e8aaef473c8d47bf73bbce3553"}
 
             def fake_recognizer(r, **kwargs):
-                self.assertEqual(kwargs.get("threshold"), 0.7)
+                self.assertEqual(kwargs.get("threshold"), 0.75)
                 self.assertEqual(kwargs.get("sample_interval"), 0.1)
                 self.assertEqual(kwargs.get("padding"), 0.02)
                 self.assertEqual(kwargs.get("gap"), 5.0)

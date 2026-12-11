@@ -27,7 +27,7 @@ DEFAULT_YT_DLP = os.environ.get("SUNNYEGG_YT_DLP", "/mnt/c/Users/eggtt/Tools/yt-
 DEFAULT_COOKIES_BROWSER = "firefox"
 DEFAULT_PLAYLIST_ID = os.environ.get("SUNNYEGG_YOUTUBE_PLAYLIST_ID", "PLMPYgKsLDG7w")
 DEFAULT_DOWNLOAD_DIR = ROOT / "data/downloads/reels"
-DEFAULT_THRESHOLD = 0.7
+DEFAULT_THRESHOLD = 0.75
 DEFAULT_SAMPLE_INTERVAL = 0.1
 DEFAULT_PADDING = 0.02
 DEFAULT_GAP = 5.0
@@ -869,7 +869,7 @@ def main(argv=None):
     parser.add_argument("--cookies-from-browser", default=DEFAULT_COOKIES_BROWSER, help="yt-dlp cookies 來源瀏覽器（預設 firefox）")
     parser.add_argument("--download-dir", type=Path, default=DEFAULT_DOWNLOAD_DIR, help="下載 MP4 暫存資料夾")
     parser.add_argument("--skip-download-file", type=Path, help="略過下載步驟，直接使用指定的本機 MP4 檔案")
-    parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="人臉辨識門檻（預設 0.7）")
+    parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="人臉辨識門檻（預設 0.75）")
     parser.add_argument("--sample-interval", type=float, default=DEFAULT_SAMPLE_INTERVAL, help="取樣間隔秒數（預設 0.1）")
     parser.add_argument("--padding", type=float, default=DEFAULT_PADDING, help="命中前後保留秒數（預設 0.02）")
     parser.add_argument("--gap", type=float, default=DEFAULT_GAP, help="合併間隔秒數（預設 5）")
