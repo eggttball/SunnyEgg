@@ -19,9 +19,9 @@ DEFAULT_FACE_THRESHOLD = 0.45
 DEFAULT_REID_THRESHOLD = 0.72
 DEFAULT_REID_MARGIN = 0.06
 DEFAULT_REID_DEEP_WEIGHT = 0.65
-DEFAULT_SHOT_HIST_THRESHOLD = 0.38
+DEFAULT_SHOT_HIST_THRESHOLD = 0.45
 DEFAULT_SHOT_LUMA_THRESHOLD = 0.14
-DEFAULT_SHOT_STRONG_HIST = 0.52
+DEFAULT_SHOT_STRONG_HIST = 0.62
 DEFAULT_MIN_SHOT_SECONDS = 0.4
 
 
@@ -440,8 +440,8 @@ def build_smart_segments(
     duration: float,
     padding: float = 0.02,
     same_shot_gap: float = 5.0,
-    edge_snap_seconds: float = 0.45,
-    cross_shot_join_gap: float = 0.5,
+    edge_snap_seconds: float = 1.0,
+    cross_shot_join_gap: float = 1.5,
 ) -> list[dict]:
     """Build shot-isolated candidate segments, merging across cuts only when adjacent shots both touch the cut."""
     shot_intervals: list[list[dict]] = []

@@ -38,9 +38,9 @@ class SmartVideoTests(unittest.TestCase):
         # Gradual motion inside a shot should not trigger a cut
         self.assertFalse(is_shot_boundary(hist_dist=0.18, luma_diff=0.05, elapsed_since_cut=2.0))
         # Combined hist + luma cut triggers after min_shot_seconds
-        self.assertTrue(is_shot_boundary(hist_dist=0.40, luma_diff=0.16, elapsed_since_cut=1.0))
+        self.assertTrue(is_shot_boundary(hist_dist=0.48, luma_diff=0.16, elapsed_since_cut=1.0))
         # Strong hist-only cut triggers even with low luma diff
-        self.assertTrue(is_shot_boundary(hist_dist=0.55, luma_diff=0.02, elapsed_since_cut=1.0))
+        self.assertTrue(is_shot_boundary(hist_dist=0.65, luma_diff=0.02, elapsed_since_cut=1.0))
         # Sub-second flash/transition suppressed
         self.assertFalse(is_shot_boundary(hist_dist=0.70, luma_diff=0.30, elapsed_since_cut=0.25))
 
@@ -275,6 +275,24 @@ class SmartVideoTests(unittest.TestCase):
         merged_legacy = merge_intervals(legacy_peak_only, 6.0, gap=0)
         self.assertEqual(len(merged_legacy), 1)
         self.assertAlmostEqual(merged_legacy[0]["score"], 0.72)
+
+    def test_adjacent_confirmed_shots_join_across_cut_within_gap(self):
+        # Shot 0 confirmed up to 234.4s (within 1.0s of cut at 235.1s), Shot 1 confirmed from 235.2s -> merges into 1
+        t0 = TrackRecord(
+            track_id=1, shot_id=0, start_time=229.0, end_time=234.4,
+            face_samples=[FaceSample(time=230.0, bbox=(0, 0, 60, 60), det_score=0.9, face_size=60.0, pos_score=0.7)],
+        )
+        t1 = TrackRecord(
+            track_id=2, shot_id=1, start_time=235.2, end_time=240.4,
+            face_samples=[FaceSample(time=236.0, bbox=(0, 0, 60, 60), det_score=0.9, face_size=60.0, pos_score=0.75)],
+        )
+        s0 = ShotRecord(shot_id=0, start_time=228.9, end_time=235.1, tracks={1: t0})
+        s1 = ShotRecord(shot_id=1, start_time=235.1, end_time=241.0, tracks={2: t1})
+        classify_tracks_by_face([s0, s1], [_unit_vec(8, 0)], face_threshold=0.45)
+        segs = build_smart_segments([s0, s1], duration=250.0, padding=0.02, same_shot_gap=5.0)
+        self.assertEqual(len(segs), 1)
+        self.assertEqual(segs[0]["start"], 228.9)
+        self.assertEqual(segs[0]["end"], 241.0)
 
 
 if __name__ == "__main__":
