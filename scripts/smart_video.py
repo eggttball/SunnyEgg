@@ -622,8 +622,12 @@ class SmartVideoEngine:
             if not os.access(default_yolo_cfg.parent, os.W_OK):
                 os.environ["YOLO_CONFIG_DIR"] = "/tmp/Ultralytics"
 
+        import logging
         from insightface.app import FaceAnalysis
         from ultralytics import YOLO
+        from ultralytics.utils import LOGGER as ULTRALYTICS_LOGGER
+
+        ULTRALYTICS_LOGGER.setLevel(logging.ERROR)
 
         self.root = Path(root)
         self.cv = cv2
