@@ -37,7 +37,7 @@
         <div class="sidebar-footer">LOCAL GALLERY <span>・</span> 私人相簿</div>
       </aside>
       <main>
-        <header class="topbar"><div><span class="small-sun" aria-hidden="true">☀</span> 我在小鹿的每一天</div><div class="topbar-attribution"><span class="topbar-attribution-label">所有貼文與照片來自</span><a id="source-page" class="source-link" href="https://www.facebook.com/profile.php?id=100063963161862" target="_blank" rel="noopener noreferrer">小鹿托嬰中心 <span aria-hidden="true">↗</span></a></div></header>
+        <header class="topbar"><div><span class="small-sun" aria-hidden="true">☀</span> 我在小鹿的每一天</div><div class="topbar-attribution"><span class="topbar-attribution-label">所有 FB 貼文、照片與影片來自</span><a id="source-page" class="source-link" href="https://www.facebook.com/profile.php?id=100063963161862" target="_blank" rel="noopener noreferrer">小鹿托嬰中心 <span aria-hidden="true">↗</span></a></div></header>
         <section id="admin-auth" class="admin-auth" aria-labelledby="admin-auth-title" hidden>
           <div><h2 id="admin-auth-title">相簿管理</h2><p id="admin-auth-message" role="status" aria-live="polite">請使用管理員 Google 帳號登入。</p></div>
           <div class="admin-auth-actions"><button id="admin-sign-in" class="button" type="button">Google 登入</button><button id="admin-sign-out" class="button subtle" type="button" hidden>登出</button></div>
@@ -122,7 +122,7 @@
         </section>
         <section id="featured-reel" class="featured-reel" aria-labelledby="featured-reel-title">
           <div class="section-heading featured-reel-heading">
-            <div><h2 id="featured-reel-title">影片回顧</h2></div>
+            <div><h2 id="featured-reel-title">小鹿影片回顧</h2></div>
           </div>
           <h3 class="featured-reel-month">2026 年 12 月</h3>
           <div class="featured-reel-grid">
@@ -450,6 +450,26 @@
               </span>
               <span class="featured-reel-caption"><time class="featured-reel-date" datetime="2026-08-08">2026年8月8日</time><span class="featured-reel-details"><span class="featured-reel-time">3:49</span><span class="featured-reel-actions"><a class="featured-reel-watch" href="https://www.facebook.com/reel/1100691782286606" target="_blank" rel="noopener noreferrer">在 FB 觀看 <span aria-hidden="true">↗</span></a></span></span></span>
             </article>
+          </div>
+        </section>
+        <section id="yt-reel" class="yt-reel" aria-labelledby="yt-reel-title">
+          <div class="section-heading yt-reel-heading">
+            <div><h2 id="yt-reel-title">YT 影片回顧</h2></div>
+            <a class="yt-reel-external" href="https://www.youtube.com/playlist?list=PL-rQ1_GOqwTjmJpV6Gx5m54SxQrY8t-9V" target="_blank" rel="noopener noreferrer">在 YouTube 開啟播放清單 <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="yt-reel-layout">
+            <div class="yt-reel-frame">
+              <iframe id="yt-reel-player" width="560" height="315" src="https://www.youtube.com/embed/videoseries?si=1mAtwNOVGRiAlXVG&amp;list=PL-rQ1_GOqwTjmJpV6Gx5m54SxQrY8t-9V" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            </div>
+            <aside class="yt-reel-playlist" aria-label="YouTube 播放清單">
+              <div class="yt-reel-playlist-head">
+                <strong id="yt-playlist-summary">播放清單</strong>
+                <input id="yt-playlist-search" class="yt-reel-search" type="search" placeholder="搜尋日期或關鍵字…" aria-label="搜尋播放清單">
+              </div>
+              <div id="yt-playlist-list" class="yt-reel-items" role="list">
+                <p class="yt-reel-empty">正在載入播放清單…</p>
+              </div>
+            </aside>
           </div>
         </section>
         <footer class="main-footer"><a class="back-to-top" href="#page-top">回到頁首 ↑</a></footer>

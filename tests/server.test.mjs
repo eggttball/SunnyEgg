@@ -98,7 +98,7 @@ test('gallery API counts references without exposing their names or bytes', asyn
   assert.equal(JSON.stringify(data).includes('child.jpg'), false);
 });
 
-test('page responses block all frames and media players while keeping scripts and requests local', async t => {
+test('page responses allow only YouTube embed frames and block media players while keeping scripts and requests local', async t => {
   const request = await fixture(t);
   const archive = await request('/archive.js');
   assert.equal(archive.status, 200);
@@ -108,7 +108,7 @@ test('page responses block all frames and media players while keeping scripts an
     const [name, ...sources] = part.trim().split(/\s+/);
     return [name, sources];
   }));
-  assert.deepEqual(directives.get('frame-src'), ["'none'"]);
+  assert.deepEqual(directives.get('frame-src'), ['https://www.youtube.com', 'https://www.youtube-nocookie.com']);
   assert.deepEqual(directives.get('media-src'), ["'none'"]);
   for (const type of ['script-src', 'connect-src']) {
     assert.deepEqual(directives.get(type), ["'self'"]);

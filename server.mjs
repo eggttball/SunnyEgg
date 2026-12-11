@@ -11,7 +11,7 @@ const PROJECT_ROOT = dirname(fileURLToPath(import.meta.url));
 const REFERENCE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg',
+  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
   '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm',
   '.mov': 'video/quicktime', '.m4v': 'video/mp4',
@@ -103,8 +103,8 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) {
       return json(res, 403, { error: '只接受本機連線' });
     }
@@ -185,6 +185,7 @@ export function createGalleryHandler({ root = PROJECT_ROOT, manualFetchRunner, p
       const frontend = {
         '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css',
         '/admin-auth.css': 'admin-auth.css', '/app.js': 'app.js', '/archive.js': 'archive.js',
+        '/yt-playlist.json': 'yt-playlist.json',
       };
       if (Object.hasOwn(frontend, pathname)) {
         base = resolve(canonicalRoot, 'public'); requested = frontend[pathname];

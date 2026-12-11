@@ -208,6 +208,20 @@ async function runApp(posts, extra = {}, manual = {}) {
         if (response) return response;
       }
       if (url === '/api/gallery' || url === '/api/gallery?ctrl=1') return nextResponse;
+      if (url === '/yt-playlist.json') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'PL-rQ1_GOqwTjmJpV6Gx5m54SxQrY8t-9V',
+            title: '家有荷包蛋',
+            count: 2,
+            items: [
+              { id: 'vid1', title: '2026年12月6日', duration: 50 },
+              { id: 'vid2', title: '2026年12月5日 散步', duration: 95 },
+            ],
+          }),
+        };
+      }
       if (url === '/api/manual-fetch/options') return { ok: true, json: async () => fetchOptions };
       if (url === '/api/manual-fetch/status') return { ok: true, json: async () => status };
       if (url === '/api/manual-fetch') {
@@ -832,7 +846,7 @@ test('legacy videos, mixed video assets and clips never render or count as photo
   assert.doesNotMatch(content.textContent, /LEGACY_REEL|LEGACY_LOCAL/);
   assert.equal(document.querySelector('#count-all').textContent, '1');
   assert.equal(document.querySelector('#count-candidate').textContent, '1');
-  assert.deepEqual(requests, ['/api/gallery', '/api/manual-fetch/options', '/api/manual-fetch/status']);
+  assert.deepEqual(requests, ['/api/gallery', '/yt-playlist.json', '/api/manual-fetch/options', '/api/manual-fetch/status']);
 });
 
 test('daily status shows the Taipei schedule, simulation mode and separate last-run counts', async () => {
@@ -1083,12 +1097,13 @@ test('month filtering uses Taipei dates and updates both visible photos and navi
   assert.equal(content.querySelectorAll('img').length, 1);
   assert.equal(document.querySelector('#count-all').textContent, '2');
   assert.equal(document.querySelector('#count-candidate').textContent, '1');
-  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月']);
+  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['小鹿影片回顧', 'YT 影片回顧', '最新貼文', '2026 年 11 月']);
   assert.equal(document.querySelector('#month-nav').children[0].href, '#featured-reel');
+  assert.equal(document.querySelector('#month-nav').children[1].href, '#yt-reel');
   date.value = '2';
   date.dispatch('change');
   assert.equal(content.querySelectorAll('img').length, 2);
-  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['影片回顧', '最新貼文', '2026 年 11 月', '2026 年 10 月']);
+  assert.deepEqual(document.querySelector('#month-nav').children.map(link => link.textContent), ['小鹿影片回顧', 'YT 影片回顧', '最新貼文', '2026 年 11 月', '2026 年 10 月']);
 });
 
 test('date filtering hides older Reels and limits the all-images ZIP file list to that range', async () => {
@@ -1582,4 +1597,29 @@ test('random hero banner hides without candidate photos and shuffles or opens sl
   frame.click();
   assert.equal(dialog.open, true);
   assert.equal(app.slideshow.image.src, shuffledSrc);
+});
+
+test('YouTube playlist renders items, filters by search, and updates iframe player src on click', async () => {
+  const { document } = await runApp([]);
+  const list = document.querySelector('#yt-playlist-list');
+  const summary = document.querySelector('#yt-playlist-summary');
+  const search = document.querySelector('#yt-playlist-search');
+  const player = document.querySelector('#yt-reel-player');
+
+  assert.equal(summary.textContent, '家有荷包蛋（共 2 部）');
+  assert.equal(list.children.length, 2);
+  assert.equal(list.children[0].dataset.videoId, 'vid1');
+  assert.equal(list.children[0].classList.contains('active'), true);
+
+  list.children[1].click();
+  assert.match(player.src, /^https:\/\/www\.youtube\.com\/embed\/vid2\?.*list=PL-rQ1_GOqwTjmJpV6Gx5m54SxQrY8t-9V/);
+  assert.match(player.src, /autoplay=1/);
+  assert.equal(list.children[1].classList.contains('active'), true);
+  assert.equal(list.children[0].classList.contains('active'), false);
+
+  search.value = '散步';
+  search.dispatch('input');
+  assert.equal(summary.textContent, '家有荷包蛋（符合 1 / 2 部）');
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].dataset.videoId, 'vid2');
 });

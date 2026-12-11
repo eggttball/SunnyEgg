@@ -33,6 +33,10 @@ const ui = {
   heroBannerDate: document.querySelector("#hero-banner-date"),
   heroBannerCaption: document.querySelector("#hero-banner-caption"),
   heroBannerShuffle: document.querySelector("#hero-banner-shuffle"),
+  ytReelPlayer: document.querySelector("#yt-reel-player"),
+  ytPlaylistSummary: document.querySelector("#yt-playlist-summary"),
+  ytPlaylistSearch: document.querySelector("#yt-playlist-search"),
+  ytPlaylistList: document.querySelector("#yt-playlist-list"),
   heroBannerPhotoButton: document.querySelector("#hero-banner-photo-button"),
 };
 const slideshow = {
@@ -609,7 +613,8 @@ function updateMonthNavigation(entries) {
     link.href = `#${targetId}`;
     ui.monthNav.append(link);
   };
-  addLink("影片回顧", "featured-reel");
+  addLink("小鹿影片回顧", "featured-reel");
+  addLink("YT 影片回顧", "yt-reel");
   addLink("最新貼文", latestPost ? "latest-post" : "gallery");
   const firstPostByMonth = new Map();
   for (const { post } of entries) {
@@ -1058,8 +1063,8 @@ async function loadGallery() {
     if (requestId === galleryRequestId) {
       ui.refresh.disabled = false;
       ui.content.setAttribute("aria-busy", "false");
-      if (window.location.hash === "#featured-reel") {
-        document.querySelector("#featured-reel").scrollIntoView({ behavior: "instant", block: "start" });
+      if (window.location.hash === "#featured-reel" || window.location.hash === "#yt-reel") {
+        document.querySelector(window.location.hash)?.scrollIntoView({ behavior: "instant", block: "start" });
       }
     }
   }
@@ -1520,12 +1525,108 @@ ui.fetchPreset.addEventListener("change", selectFetchPreset);
 ui.fetchForm.addEventListener("submit", submitManualFetch);
 ui.manualPostForm.addEventListener("submit", submitManualPost);
 ui.manualPhotoForm.addEventListener("submit", submitManualPhoto);
-if (!cloud || window.SunnyEggAccess?.isGranted() === true) loadGallery();
+let ytPlaylistData = null;
+let ytSelectedVideoId = "";
+let ytPlaylistLoaded = false;
+
+function formatYtDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const total = Math.round(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function selectYtVideo(item, autoplay = true) {
+  if (!item?.id || !ui.ytReelPlayer || !ytPlaylistData?.id) return;
+  ytSelectedVideoId = item.id;
+  const params = new URLSearchParams({
+    list: ytPlaylistData.id,
+    rel: "0",
+  });
+  if (autoplay) params.set("autoplay", "1");
+  ui.ytReelPlayer.src = `https://www.youtube.com/embed/${encodeURIComponent(item.id)}?${params.toString()}`;
+  ui.ytPlaylistList?.querySelectorAll(".yt-reel-item").forEach(button => {
+    const active = button.dataset.videoId === ytSelectedVideoId;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "true" : "false");
+  });
+}
+
+function renderYtPlaylist(query = "") {
+  if (!ui.ytPlaylistList || !ytPlaylistData) return;
+  const normalized = query.trim().toLowerCase();
+  const items = ytPlaylistData.items || [];
+  const filtered = normalized
+    ? items.filter(item => (item.title || "").toLowerCase().includes(normalized))
+    : items;
+
+  if (ui.ytPlaylistSummary) {
+    const title = ytPlaylistData.title || "YouTube 播放清單";
+    ui.ytPlaylistSummary.textContent = normalized
+      ? `${title}（符合 ${filtered.length} / ${items.length} 部）`
+      : `${title}（共 ${items.length} 部）`;
+  }
+
+  ui.ytPlaylistList.replaceChildren();
+  if (!filtered.length) {
+    ui.ytPlaylistList.append(element("p", "yt-reel-empty", "找不到符合的影片"));
+    return;
+  }
+
+  const nodes = filtered.map(item => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "yt-reel-item";
+    button.dataset.videoId = item.id;
+    button.setAttribute("role", "listitem");
+    if (item.id === ytSelectedVideoId) {
+      button.classList.add("active");
+      button.setAttribute("aria-current", "true");
+    }
+    const indexLabel = element("span", "yt-reel-item-index", String(items.indexOf(item) + 1));
+    const titleLabel = element("span", "yt-reel-item-title", item.title || item.id);
+    button.append(indexLabel, titleLabel);
+    const durText = formatYtDuration(item.duration);
+    if (durText) button.append(element("span", "yt-reel-item-duration", durText));
+    button.addEventListener("click", () => selectYtVideo(item, true));
+    return button;
+  });
+  ui.ytPlaylistList.replaceChildren(...nodes);
+}
+
+async function loadYtPlaylist() {
+  if (ytPlaylistLoaded || !ui.ytPlaylistList) return;
+  ytPlaylistLoaded = true;
+  try {
+    const response = await fetch("/yt-playlist.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    ytPlaylistData = await response.json();
+    if (!ytSelectedVideoId && ytPlaylistData.items?.length) {
+      ytSelectedVideoId = ytPlaylistData.items[0].id;
+    }
+    renderYtPlaylist(ui.ytPlaylistSearch?.value || "");
+  } catch {
+    if (ui.ytPlaylistList) {
+      ui.ytPlaylistList.replaceChildren(element("p", "yt-reel-empty", "暫時無法載入播放清單，請點上方按鈕前往 YouTube 觀看。"));
+    }
+  }
+}
+
+if (ui.ytPlaylistSearch) {
+  ui.ytPlaylistSearch.addEventListener("input", () => renderYtPlaylist(ui.ytPlaylistSearch.value));
+}
+
+if (!cloud || window.SunnyEggAccess?.isGranted() === true) {
+  loadGallery();
+  loadYtPlaylist();
+}
 if (!cloud) { initializeManualFetch(); initializeManualPhoto(); }
 else {
   ui.refresh.textContent = "↻ 重新讀取相簿";
   cloud.onGalleryChange(loadGallery);
   window.addEventListener("sunnyegg-job-queued", () => { if (controlMode) reconcileManualStatus(); });
+  window.addEventListener("sunnyegg-access-granted", loadYtPlaylist);
   cloud.subscribe(allowed => {
     controlMode = controlRequested && allowed === true;
     document.querySelectorAll("[data-control-only]").forEach(node => { node.hidden = !controlMode; });
@@ -1533,6 +1634,9 @@ else {
     manualOptions = null; manualRun = null;
     setManualBusy(true); setManualPhotoBusy(!controlMode);
     if (controlMode) { initializeManualFetch(); initializeManualPhoto(); }
-    if (window.SunnyEggAccess?.isGranted() === true) loadGallery();
+    if (window.SunnyEggAccess?.isGranted() === true) {
+      loadGallery();
+      loadYtPlaylist();
+    }
   });
 }
