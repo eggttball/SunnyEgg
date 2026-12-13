@@ -57,6 +57,29 @@ test('a saved photo with an unreadable like record gives storage guidance', asyn
   assert.doesNotMatch(status.message, /登入/);
 });
 
+test('manual photo controller accepts a batch of urls with set=pcb query params', async () => {
+  const seen = [];
+  const controller = createManualPhotoController({
+    root: '/unused',
+    runner: async ({ photoId }) => {
+      seen.push(photoId);
+      return { state: 'complete', action: 'added', reaction: 'liked' };
+    },
+  });
+  controller.start({
+    urls: [
+      'https://www.facebook.com/photo/?fbid=1652350566907033&set=pcb.1652353266906763',
+      'https://www.facebook.com/photo/?fbid=1652350606907029&set=pcb.1652353266906763',
+    ],
+  });
+  const status = await terminal(controller);
+  assert.deepEqual(seen, ['1652350566907033', '1652350606907029']);
+  assert.equal(status.state, 'complete');
+  assert.equal(status.targetType, 'photo_batch');
+  assert.equal(status.photoCount, 2);
+  assert.equal(status.photoResults.length, 2);
+});
+
 test('runner preserves a partial save result from a nonzero Python exit', async t => {
   const root = await mkdtemp(join(tmpdir(), 'sunnyegg manual photo '));
   t.after(() => rm(root, { recursive: true, force: true }));

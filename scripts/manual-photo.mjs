@@ -84,6 +84,29 @@ export function safeResult(value) {
   return { state: value.state === 'blocked' ? 'blocked' : 'failed', message: MESSAGES[reason] };
 }
 
+const MAX_BATCH = 20;
+
+function extractPhotoIds(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ManualPhotoError(400, MESSAGES.invalid_photo_url);
+  }
+  const keys = Object.keys(input);
+  if (keys.length === 1 && keys[0] === 'url') {
+    return { batch: false, photoIds: [photoIdFromUrl(input.url)] };
+  }
+  if (keys.length === 1 && keys[0] === 'urls' && Array.isArray(input.urls)) {
+    if (input.urls.length < 1 || input.urls.length > MAX_BATCH) {
+      throw new ManualPhotoError(400, `每批需提供 1 到 ${MAX_BATCH} 個照片網址。`);
+    }
+    const photoIds = input.urls.map(photoIdFromUrl);
+    if (new Set(photoIds).size !== photoIds.length) {
+      throw new ManualPhotoError(400, `請提供 1 到 ${MAX_BATCH} 個不重複的照片網址。`);
+    }
+    return { batch: true, photoIds };
+  }
+  throw new ManualPhotoError(400, MESSAGES.invalid_photo_url);
+}
+
 export function createManualPhotoController({ root, runner = createManualPhotoRunner({ root }), clock = () => new Date() }) {
   let status = { state: 'idle', message: MESSAGES.idle };
   const getStatus = () => structuredClone(status);
@@ -91,15 +114,61 @@ export function createManualPhotoController({ root, runner = createManualPhotoRu
     getStatus,
     start(input) {
       if (status.state === 'running') throw new ManualPhotoError(409, '已有手動照片工作執行中，請等待完成。');
-      if (!input || typeof input !== 'object' || Array.isArray(input) ||
-          Object.keys(input).some(key => key !== 'url')) {
-        throw new ManualPhotoError(400, MESSAGES.invalid_photo_url);
+      const { batch, photoIds } = extractPhotoIds(input);
+      if (!batch) {
+        const photoId = photoIds[0];
+        const accepted = { state: 'running', startedAt: clock().toISOString(), message: MESSAGES.running };
+        status = accepted;
+        Promise.resolve().then(() => runner({ photoId })).then(result => {
+          status = { ...accepted, ...safeResult(result), finishedAt: clock().toISOString() };
+        }).catch(() => {
+          status = { ...accepted, state: 'failed', message: MESSAGES.failed, finishedAt: clock().toISOString() };
+        });
+        return getStatus();
       }
-      const photoId = photoIdFromUrl(input.url);
-      const accepted = { state: 'running', startedAt: clock().toISOString(), message: MESSAGES.running };
+      const accepted = {
+        state: 'running',
+        targetType: 'photo_batch',
+        photoCount: photoIds.length,
+        startedAt: clock().toISOString(),
+        message: MESSAGES.running,
+        progress: { currentPhoto: 0, totalPhotos: photoIds.length },
+      };
       status = accepted;
-      Promise.resolve().then(() => runner({ photoId })).then(result => {
-        status = { ...accepted, ...safeResult(result), finishedAt: clock().toISOString() };
+      Promise.resolve().then(async () => {
+        const photoResults = [];
+        for (let i = 0; i < photoIds.length; i++) {
+          status = { ...accepted, photoResults: [...photoResults], progress: { currentPhoto: i + 1, totalPhotos: photoIds.length } };
+          try {
+            const raw = await runner({ photoId: photoIds[i] });
+            photoResults.push(safeResult(raw));
+          } catch {
+            photoResults.push({ state: 'failed', message: MESSAGES.failed });
+          }
+        }
+        const okCount = photoResults.filter(r => r.state === 'complete').length;
+        const partialCount = photoResults.filter(r => r.state === 'partial').length;
+        const blockedCount = photoResults.filter(r => r.state === 'blocked').length;
+        let finalState = 'failed';
+        let finalMessage = `批次處理失敗（共 ${photoIds.length} 張）。`;
+        if (okCount === photoIds.length) {
+          finalState = 'complete';
+          finalMessage = `已完成全部 ${photoIds.length} 張照片處理。`;
+        } else if (okCount > 0 || partialCount > 0) {
+          finalState = 'partial';
+          finalMessage = `批次部分完成：${okCount} 張完成、${partialCount} 張部分完成、${photoIds.length - okCount - partialCount} 張未完成。`;
+        } else if (blockedCount === photoIds.length) {
+          finalState = 'blocked';
+          finalMessage = photoResults[0]?.message || MESSAGES.failed;
+        }
+        status = {
+          ...accepted,
+          state: finalState,
+          message: finalMessage,
+          photoResults,
+          progress: { currentPhoto: photoIds.length, totalPhotos: photoIds.length },
+          finishedAt: clock().toISOString(),
+        };
       }).catch(() => {
         status = { ...accepted, state: 'failed', message: MESSAGES.failed, finishedAt: clock().toISOString() };
       });
