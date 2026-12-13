@@ -37,7 +37,8 @@ class SmartVideoTests(unittest.TestCase):
     def test_shot_boundary_detection_and_min_shot_suppression(self):
         # Gradual motion inside a shot should not trigger a cut
         self.assertFalse(is_shot_boundary(hist_dist=0.18, luma_diff=0.05, elapsed_since_cut=2.0))
-        # Combined hist + luma cut triggers after min_shot_seconds
+        # Combined hist + luma cut triggers after min_shot_seconds (including similar-brightness indoor cuts)
+        self.assertTrue(is_shot_boundary(hist_dist=0.406, luma_diff=0.064, elapsed_since_cut=1.0))
         self.assertTrue(is_shot_boundary(hist_dist=0.48, luma_diff=0.16, elapsed_since_cut=1.0))
         # Strong hist-only cut triggers even with low luma diff
         self.assertTrue(is_shot_boundary(hist_dist=0.65, luma_diff=0.02, elapsed_since_cut=1.0))

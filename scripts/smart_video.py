@@ -19,9 +19,9 @@ DEFAULT_FACE_THRESHOLD = 0.45
 DEFAULT_REID_THRESHOLD = 0.72
 DEFAULT_REID_MARGIN = 0.06
 DEFAULT_REID_DEEP_WEIGHT = 0.65
-DEFAULT_SHOT_HIST_THRESHOLD = 0.45
-DEFAULT_SHOT_LUMA_THRESHOLD = 0.14
-DEFAULT_SHOT_STRONG_HIST = 0.62
+DEFAULT_SHOT_HIST_THRESHOLD = 0.36
+DEFAULT_SHOT_LUMA_THRESHOLD = 0.05
+DEFAULT_SHOT_STRONG_HIST = 0.50
 DEFAULT_MIN_SHOT_SECONDS = 0.4
 
 
@@ -763,6 +763,7 @@ class SmartVideoEngine:
         prev_hist = None
         prev_luma = None
         previous_time = None
+        last_sampled_t = None
         last_delta = None
         frame_count = 0
         next_track_t = 0.0
@@ -840,7 +841,8 @@ class SmartVideoEngine:
                     luma_diff = abs(luma - prev_luma)
                     if is_shot_boundary(hist_dist, luma_diff, timestamp - current_shot.start_time):
                         flush_reid_batch()
-                        current_shot.end_time = timestamp
+                        prev_end = last_sampled_t if last_sampled_t is not None else timestamp
+                        current_shot.end_time = max(current_shot.start_time, prev_end - 0.05)
                         current_shot = ShotRecord(shot_id=len(shots), start_time=timestamp, end_time=timestamp)
                         shots.append(current_shot)
                         reset_tracker()
@@ -852,6 +854,7 @@ class SmartVideoEngine:
                     else:
                         current_shot.end_time = timestamp
                 prev_hist, prev_luma = hist, luma
+                last_sampled_t = timestamp
 
                 next_track_t = timestamp + track_interval
 
