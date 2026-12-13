@@ -1151,7 +1151,8 @@ test('December 5 Reel links to YouTube by default and Facebook only through its 
   const novemberStart = indexSource.indexOf('<h3 class="featured-reel-month">2026 年 11 月</h3>');
   assert.ok(decemberStart >= 0 && novemberStart > decemberStart);
   const december = indexSource.slice(decemberStart, novemberStart);
-  const card = december.match(/<article class="featured-reel-link">([\s\S]*?)<\/article>/);
+  const card = [...december.matchAll(/<article class="featured-reel-link">([\s\S]*?)<\/article>/g)]
+    .find(([, content]) => content.includes('datetime="2026-12-05"'));
   assert.ok(card);
   assert.match(card[1], /featured-reel-card-edit" href="https:\/\/youtu\.be\/PrcmEQgoesw\?si=jg4_ytMxloO9J1RC"/);
   assert.match(card[1], /featured-reel-watch" href="https:\/\/www\.facebook\.com\/reel\/1719882782823695"/);
