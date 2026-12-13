@@ -266,6 +266,7 @@ def upload_one(youtube, media_file_upload, video, playlist_id, title=None, descr
             body={
                 "snippet": {
                     "playlistId": playlist_id,
+                    "position": 0,
                     "resourceId": {"kind": "youtube#video", "videoId": video_id},
                 }
             },

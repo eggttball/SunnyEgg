@@ -136,6 +136,7 @@ class YouTubeUploadTests(unittest.TestCase):
         self.assertEqual(video_request["media_body"], "media-upload")
         playlist_request = youtube.playlistItems.return_value.insert.call_args.kwargs
         self.assertEqual(playlist_request["body"]["snippet"]["playlistId"], "PL_target")
+        self.assertEqual(playlist_request["body"]["snippet"]["position"], 0)
         self.assertEqual(
             playlist_request["body"]["snippet"]["resourceId"],
             {"kind": "youtube#video", "videoId": "video123"},
