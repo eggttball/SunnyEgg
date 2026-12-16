@@ -35,11 +35,11 @@ export async function applyRemoteFeedback({ root, repository, applyFeedback = cr
   return true;
 }
 
-export async function queueDailyJob(repository, now = new Date()) {
+export async function queueDailyJob(repository, now = new Date(), { requireApproval = false } = {}) {
   const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23' }).format(now));
   if (hour < 20) return false;
   const options = createOptions(now);
-  try { await repository.enqueueJob('fetch', { ...options.defaultRange, timeZone: options.timeZone }, { id: `daily-${options.today}`, awaitingApproval: true }); return true; }
+  try { await repository.enqueueJob('fetch', { ...options.defaultRange, timeZone: options.timeZone }, { id: `daily-${options.today}`, awaitingApproval: requireApproval }); return true; }
   catch (error) { if (error.statusCode === 409) return false; throw error; }
 }
 
@@ -104,7 +104,9 @@ async function main() {
   if (args.some(value => !['--sync', '--once', '--schedule-only'].includes(value))) throw new Error('可使用 --sync 或 --once。');
   const { firebaseRuntime } = await import('./firebase-runtime.mjs');
   const { repository, bucket } = await firebaseRuntime(ROOT, { media: !args.includes('--schedule-only') });
-  if (args.includes('--schedule-only')) { await queueDailyJob(repository); console.log('每日工作已建立，等待管理員同意。'); return; }
+  let requireApproval = false;
+  try { requireApproval = JSON.parse(await readFile(resolve(ROOT, 'config/job.json'), 'utf8')).requireApproval === true; } catch {}
+  if (args.includes('--schedule-only')) { await queueDailyJob(repository, new Date(), { requireApproval }); console.log(requireApproval ? '每日工作已建立，等待管理員同意。' : '每日工作已建立並排入自動執行。'); return; }
   const root = ROOT, owner = randomUUID();
   const scoped = repository.forWorker(owner);
   await mkdir(resolve(root, 'data'), { recursive: true, mode: 0o700 });
@@ -129,7 +131,9 @@ async function main() {
       const counts = await syncGallery({ root, repository: scoped, bucket });
       console.log(JSON.stringify({ state: 'complete', ...counts })); return;
     }
-    console.log('SunnyEgg Firebase worker 已啟動；每天台灣時間 20:00 建立待同意工作；管理員同意後才抓取。');
+    console.log(requireApproval
+      ? 'SunnyEgg Firebase worker 已啟動；每天台灣時間 20:00 建立待同意工作；管理員同意後才抓取。'
+      : 'SunnyEgg Firebase worker 已啟動；每天台灣時間 20:00 自動建立並執行抓取工作（免管理員同意）。');
     do {
       if (leaseLost) throw new Error('Firebase worker 連線或工作租約已失效，請重新啟動。');
       try {
@@ -137,7 +141,7 @@ async function main() {
         const modified = (await stat(resolve(root, 'data/manifest.json'))).mtimeMs;
         if (changed || modified !== lastManifest) { await syncGallery({ root, repository: scoped, bucket }); lastManifest = (await stat(resolve(root, 'data/manifest.json'))).mtimeMs; }
         if (Date.now() - lastCleanup > 300000) { const removed = await deleteExcludedObjects(scoped, bucket); if (removed) await bucket.commit(scoped); lastCleanup = Date.now(); }
-        await queueDailyJob(repository);
+        await queueDailyJob(repository, new Date(), { requireApproval });
         runningJob = await repository.claimJob(owner);
         if (runningJob) {
           controller = new AbortController();

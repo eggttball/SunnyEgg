@@ -264,10 +264,15 @@ def analyze_image(path, engine, references, threshold, negative_profile=None, ph
 
 class FaceEngine:
     def __init__(self, models):
+        os.environ.setdefault('OPENCV_LOG_LEVEL', 'ERROR')
         try:
             import cv2
         except ImportError as error:
             raise MediaError('缺少 OpenCV；請在虛擬環境安裝 requirements-optional.txt') from error
+        try:
+            cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
+        except AttributeError:
+            pass
         self.cv = cv2
         try:
             self.detector = cv2.FaceDetectorYN.create(str(models[0]), '', (320, 320), 0.8, 0.3, 5000)

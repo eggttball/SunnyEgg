@@ -43,7 +43,7 @@ def main(argv=None):
     parser.add_argument('--show-next',action='store_true')
     args=parser.parse_args(argv)
     try:
-        load_schedule(args.root)
+        config=load_schedule(args.root)
         if args.show_next:
             print(json.dumps({'schedule':{'cron':'0 20 * * *','timeZone':'Asia/Taipei'},'nextRunAt':next_trigger().isoformat()},ensure_ascii=False));return 0
         if args.simulate and not args.discovery_file:
@@ -54,8 +54,12 @@ def main(argv=None):
             result=trigger_once(args.root,args.discovery_file,args.simulate,args.env_file)
             print(json.dumps(result,ensure_ascii=False))
             return 0 if result.get('state')=='complete' else 2
-        print('每日排程已改為先等待管理員同意。請執行 npm run firebase:worker，並到網站 ?ctrl=1 登入後同意執行。',file=sys.stderr)
-        return 2
+        if config.get('requireApproval', False):
+            print('每日排程已設定為先等待管理員同意。請執行 npm run firebase:worker，並到網站 ?ctrl=1 登入後同意執行。',file=sys.stderr)
+            return 2
+        result=trigger_once(args.root,env_file=args.env_file)
+        print(json.dumps(result,ensure_ascii=False))
+        return 0 if result.get('state')=='complete' else 2
     except KeyboardInterrupt:
         return 0
     except Exception as error:

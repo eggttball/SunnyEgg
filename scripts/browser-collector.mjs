@@ -72,10 +72,27 @@ export function normalizePostLink(value) {
   } catch { return null; }
 }
 
+export function normalizeReelLink(value) {
+  try {
+    if (typeof value !== 'string' || /[\\\s]/.test(value)) return null;
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !['facebook.com','www.facebook.com','m.facebook.com'].includes(url.hostname) || url.username || url.password || url.port) return null;
+    if ([...url.searchParams.keys()].some(key => SECRET.test(key))) return null;
+    const match = /^\/reel\/(\d+)\/?$/.exec(url.pathname);
+    if (!match) return null;
+    return { reelId: match[1], sourceUrl: `https://www.facebook.com/reel/${match[1]}` };
+  } catch { return null; }
+}
+
 export function collectObservations(observations) {
-  const posts = [], seen = new Set(), videoUrls = new Set();
+  const posts = [], seen = new Set(), videoUrls = new Set(), reels = [], seenReels = new Set();
   for (const item of observations) {
     if (!item || item.featured || item.pinned || item.inPost===false) continue;
+    const reel = normalizeReelLink(item.href);
+    if (reel && !seenReels.has(reel.reelId)) {
+      seenReels.add(reel.reelId);
+      reels.push(reel);
+    }
     if (item.video || /facebook\.com\/(?:reel\/|watch\/?\?|(?:[^/]+\/)?videos\/)/.test(item.href || '')) {
       videoUrls.add(item.href); continue;
     }
@@ -85,7 +102,7 @@ export function collectObservations(observations) {
     seen.add(identity);
     posts.push({kind:'photos', ...photo});
   }
-  return {posts, skippedVideos:videoUrls.size};
+  return {posts, skippedVideos:videoUrls.size, reels};
 }
 
 export function classifyPage({authenticated, loginForm, postSection, unavailable}) {
@@ -269,6 +286,58 @@ async function discover(profile, maxScrolls, loadPlaywright, progressId=null) {
     return {version:1,state:'partial',capturedAt,...collected,reason,coverage,
       message:'已掃描可見照片貼文；掃描範圍有限，未宣稱粉專所有最新貼文都已收齊。'};
   } finally {await context.close();}
+}
+
+async function discoverReels(profile, maxScrolls, loadPlaywright) {
+  const deadline = Date.now() + 180000;
+  const context = await contextFor(profile, false, loadPlaywright);
+  const capturedAt = new Date().toISOString();
+  try {
+    const page = context.pages()[0] || await context.newPage();
+    const seenReels = new Map();
+    let blocked = null;
+    for (const targetUrl of [`${PAGE}&sk=reels_tab`, PAGE]) {
+      await navigate(page, targetUrl);
+      await page.waitForTimeout(1500);
+      const stateCheck = await page.evaluate(() => {
+        const text = document.body.innerText.slice(0, 6000);
+        return {
+          authenticated: !!document.querySelector('[aria-label^="帳號"],[aria-label^="Account"],[aria-label*="你的個人檔案"],[aria-label*="Your profile"]'),
+          loginForm: !!document.querySelector('input[name="email"],input[name="pass"]'),
+          unavailable: /內容暫時無法顯示|此內容目前無法查看|This content isn't available/.test(text),
+        };
+      });
+      if (stateCheck.loginForm || !stateCheck.authenticated) { blocked = 'login_required'; break; }
+      if (stateCheck.unavailable) { blocked = 'page_unavailable'; break; }
+
+      for (let s = 0; s <= maxScrolls && Date.now() < deadline; s++) {
+        const hrefs = await page.evaluate(() =>
+          [...document.querySelectorAll('a[href*="/reel/"]')].map(a => a.href)
+        );
+        for (const href of hrefs) {
+          const norm = normalizeReelLink(href);
+          if (norm && !seenReels.has(norm.reelId)) seenReels.set(norm.reelId, norm);
+        }
+        if (s < maxScrolls) {
+          await page.evaluate(() => window.scrollBy(0, window.innerHeight * 0.9));
+          await page.waitForTimeout(800);
+        }
+      }
+    }
+    if (blocked) {
+      return { version: 1, state: 'blocked', capturedAt, reels: [], reason: blocked, message: MESSAGES[blocked] || 'Facebook 登入或粉專讀取失敗。' };
+    }
+    return {
+      version: 1,
+      state: 'complete',
+      capturedAt,
+      reels: [...seenReels.values()],
+      reason: null,
+      message: `已掃描粉專 Reels 列表（共發現 ${seenReels.size} 支）。`,
+    };
+  } finally {
+    await context.close();
+  }
 }
 
 async function inspectPost(profile,value,loadPlaywright) {
@@ -717,7 +786,7 @@ export async function main(args=process.argv.slice(2), {loadPlaywright=()=>impor
   const command=args.shift();
   const options={};
   while(args.length) {const key=args.shift();if(!['--profile','--max-scrolls','--url','--photo-id','--progress-id'].includes(key) || !args.length || Object.hasOwn(options,key)) throw new CollectorError('invalid_arguments');options[key]=args.shift();}
-  if(!['login','discover','inspect-post','collect-post-photos','react','react-photo'].includes(command) || !options['--profile'] ||
+  if(!['login','discover','discover-reels','inspect-post','collect-post-photos','react','react-photo'].includes(command) || !options['--profile'] ||
       (command!=='react-photo' && Object.hasOwn(options,'--photo-id')) ||
       (!['discover','inspect-post','collect-post-photos','react'].includes(command) && Object.hasOwn(options,'--url')) ||
       (!['discover','collect-post-photos'].includes(command) && Object.hasOwn(options,'--progress-id')) ||
@@ -771,6 +840,11 @@ export async function main(args=process.argv.slice(2), {loadPlaywright=()=>impor
     const max=Number(options['--max-scrolls'] || 12);
     if(!Number.isInteger(max) || max<1 || max>100) throw new CollectorError('invalid_arguments');
     return discover(options['--profile'],max,loadPlaywright,options['--progress-id'] || null);
+  }
+  if(command==='discover-reels') {
+    const max=Number(options['--max-scrolls'] || 6);
+    if(!Number.isInteger(max) || max<1 || max>100) throw new CollectorError('invalid_arguments');
+    return discoverReels(options['--profile'],max,loadPlaywright);
   }
   if(command==='inspect-post' && options['--url']) return inspectPost(options['--profile'],options['--url'],loadPlaywright);
   if(command==='collect-post-photos' && options['--url']) return collectPostPhotos(options['--profile'],options['--url'],loadPlaywright,options['--progress-id'] || null);

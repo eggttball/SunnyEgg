@@ -6,5 +6,6 @@
   "maxScrolls": 12,
   "threshold": 0.5,
   "referenceThresholdMargin": 0.015,
-  "autoLike": true
+  "autoLike": true,
+  "requireApproval": false
 }

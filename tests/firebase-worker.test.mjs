@@ -7,13 +7,10 @@ import { FirestoreRepository } from '../cloud/repository.mjs';
 import { MemoryFirestore, MemoryBucket } from './firebase-fixture.mjs';
 import { applyRemoteFeedback, queueDailyJob, processCloudJob } from '../scripts/firebase-worker.mjs';
 
-test('daily jobs await approval at Taipei 20:00 and the same day is not queued twice after restart', async () => {
+test('daily jobs run immediately at Taipei 20:00 by default and still support explicit requireApproval', async () => {
   const repository = new FirestoreRepository(new MemoryFirestore());
   assert.equal(await queueDailyJob(repository, new Date('2026-11-06T11:59:00Z')), false);
   assert.equal(await queueDailyJob(repository, new Date('2026-11-06T12:00:00Z')), true);
-  assert.equal(await repository.claimJob('worker'), null);
-  assert.equal((await repository.pendingApproval()).state, 'awaiting_approval');
-  await repository.approveDailyJob('daily-2026-11-06');
   await repository.heartbeat('worker');
   const job = await repository.claimJob('worker');
   assert.equal(job.id, 'daily-2026-11-06');
@@ -21,6 +18,11 @@ test('daily jobs await approval at Taipei 20:00 and the same day is not queued t
   await repository.updateJob(job.id, 'worker', { state: 'complete' });
   await queueDailyJob(repository, new Date('2026-11-06T12:30:00Z'));
   assert.equal(await repository.claimJob('worker'), null);
+
+  const gatedRepo = new FirestoreRepository(new MemoryFirestore());
+  assert.equal(await queueDailyJob(gatedRepo, new Date('2026-11-06T12:00:00Z'), { requireApproval: true }), true);
+  assert.equal(await gatedRepo.claimJob('worker'), null);
+  assert.equal((await gatedRepo.pendingApproval()).state, 'awaiting_approval');
 });
 
 test('cloud feedback uses photo identity and each revision is applied locally once', async t => {
@@ -116,7 +118,7 @@ test('expired worker fencing rejects pruning a photo published by a replacement 
 
  test('pending daily consent does not block a manual job and cannot approve while another job runs', async () => {
   const repository = new FirestoreRepository(new MemoryFirestore());
-  await queueDailyJob(repository, new Date('2026-11-06T12:00:00Z'));
+  await queueDailyJob(repository, new Date('2026-11-06T12:00:00Z'), { requireApproval: true });
   await repository.enqueueJob('photo', { photoId: '123' });
   await assert.rejects(repository.approveDailyJob('daily-2026-11-06'));
   await repository.heartbeat('worker');

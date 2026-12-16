@@ -28,8 +28,14 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(config['schedule'], {'cron':'0 20 * * *', 'timeZone':'Asia/Taipei'})
         self.assertEqual(config['media'], 'photos')
 
-    def test_legacy_continuous_scheduler_does_not_run_without_consent(self):
-        with patch('scheduler.load_schedule', return_value={}), patch('scheduler.run_daily') as batch, patch('sys.stderr'):
+    def test_default_scheduler_runs_immediately_without_consent_and_honors_opt_in_approval(self):
+        with patch('scheduler.load_schedule', return_value={'threshold': 0.5, 'requireApproval': False}), \
+             patch('scheduler.run_daily', return_value={'state': 'complete'}) as batch, \
+             patch('builtins.print'):
+            self.assertEqual(main([]), 0)
+            batch.assert_called_once()
+
+        with patch('scheduler.load_schedule', return_value={'requireApproval': True}), patch('scheduler.run_daily') as batch, patch('sys.stderr'):
             self.assertEqual(main([]), 2)
             batch.assert_not_called()
 

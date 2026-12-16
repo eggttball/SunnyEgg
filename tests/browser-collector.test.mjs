@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import * as collector from '../scripts/browser-collector.mjs';
-import { normalizePhotoLink, collectObservations, classifyPage } from '../scripts/browser-collector.mjs';
+import { normalizePhotoLink, normalizeReelLink, collectObservations, classifyPage } from '../scripts/browser-collector.mjs';
 
 test('public photo IDs retained while tracking parameters are removed', () => {
   assert.deepEqual(normalizePhotoLink('https://www.facebook.com/photo/?fbid=123&set=pcb.456&__cft__[0]=tracking'), {
@@ -38,6 +38,9 @@ test('one discovery per photo post excludes featured, pinned and video cards', (
   assert.equal(result.posts.length, 2);
   assert.equal(result.posts[0].photoId, '123');
   assert.equal(result.skippedVideos, 2);
+  assert.deepEqual(result.reels, [{ reelId: '123', sourceUrl: 'https://www.facebook.com/reel/123' }]);
+  assert.equal(normalizeReelLink('https://www.facebook.com/reel/987654/?s=single_unit').reelId, '987654');
+  assert.equal(normalizeReelLink('https://www.facebook.com/reel/987654/?access_token=secret'), null);
 });
 
 test('login walls and broken pages are distinct from an empty feed', () => {
@@ -691,4 +694,40 @@ test('CLI emits one sanitized blocked JSON result for invalid arguments', () => 
   assert.equal(result.stderr, '');
   assertBlocked(JSON.parse(result.stdout), 'invalid_arguments');
   assert.equal(result.stdout.trim().split('\n').length, 1);
+});
+
+test('discover-reels command is accepted and invokes Playwright', async t => {
+  const profile = await profileFixture(t);
+  let called = false;
+  const result = await run(['discover-reels', '--profile', profile, '--max-scrolls', '2'], {
+    loadPlaywright: async () => {
+      called = true;
+      return {
+        chromium: {
+          executablePath: () => process.execPath,
+          launchPersistentContext: async () => ({
+            pages: () => [{
+              goto: async () => {},
+              waitForTimeout: async () => {},
+              evaluate: async (fn) => {
+                const src = fn.toString();
+                if (src.includes('authenticated')) {
+                  return { authenticated: true, loginForm: false, unavailable: false };
+                }
+                if (src.includes('a[href*="/reel/"]')) {
+                  return ['https://www.facebook.com/reel/987654321/?s=tab'];
+                }
+                return undefined;
+              },
+            }],
+            newPage: async () => { throw new Error('unexpected newPage'); },
+            close: async () => {},
+          }),
+        },
+      };
+    },
+  });
+  assert.equal(called, true);
+  assert.equal(result.state, 'complete');
+  assert.deepEqual(result.reels, [{ reelId: '987654321', sourceUrl: 'https://www.facebook.com/reel/987654321' }]);
 });

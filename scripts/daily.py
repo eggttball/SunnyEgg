@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from common import (MediaError, SOURCE_PAGE, data_directory, finite_number, load_manifest,
                     manifest_lock, safe_data_path, save_manifest)
+from daily_watermark import format_taipei_iso, parse_since_timestamp
 import facebook
 import feedback
 from feedback import identity_canonicals, identity_groups, source_photo_id
@@ -936,7 +937,8 @@ def _persist_report(root, report):
 
 
 def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env_file=None, now=None,
-              start_date=None, end_date=None, max_scrolls=None, force_recheck=False, progress_id=None, post_url=None):
+              start_date=None, end_date=None, max_scrolls=None, force_recheck=False, progress_id=None, post_url=None,
+              since_timestamp=None, dry_run=False):
     """Run one serialized photo batch; replay still uses real API, downloads and matching."""
     root = Path(root).resolve()
     report = _report(now, simulate)
@@ -953,9 +955,16 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
         window = _date_window(start_date, end_date, datetime.fromisoformat(report['startedAt']))
         if window is not None:
             report['range'] = {'startDate': window[0].isoformat(), 'endDate': window[1].isoformat(), 'timeZone': SCHEDULE['timeZone']}
+        try:
+            since_dt = parse_since_timestamp(since_timestamp)
+        except MediaError:
+            raise DailyError('configuration') from None
+        if since_dt is not None:
+            report['sinceTimestamp'] = format_taipei_iso(since_dt)
         if max_scrolls is not None and (isinstance(max_scrolls, bool) or not isinstance(max_scrolls, int) or not 1 <= max_scrolls <= 100):
             raise DailyError('configuration')
         with _batch_lock(root):
+            latest_published_dt = None
             try:
                 if finite_number(threshold) is None or not 0 < threshold <= 1:
                     raise DailyError('configuration')
@@ -982,9 +991,13 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
                         references.append(faces[0])
                     policy = recognize.prepare_reference_profile(references, threshold, reference_threshold_margin)
                     try:
-                        with manifest_lock(root):
-                            engine.feedback_snapshot = feedback.commit_identity_backfills(root, load_manifest(root))
+                        if dry_run:
+                            engine.feedback_snapshot = feedback.load_feedback(root)
                             engine.negative_profile = recognize.load_negative_profile(root, engine)
+                        else:
+                            with manifest_lock(root):
+                                engine.feedback_snapshot = feedback.commit_identity_backfills(root, load_manifest(root))
+                                engine.negative_profile = recognize.load_negative_profile(root, engine)
                     except Exception:
                         raise DailyError('feedback_unavailable') from None
                     report['recognitionPolicy'] = {key: policy[key] for key in ('method', 'referenceCount', 'usableReferenceCount',
@@ -1022,6 +1035,7 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
                 seen = set()
                 downloads = _private_directory(root, 'downloads')
                 completed_posts = 0
+                latest_published_dt = None
                 for observation_index, observation in enumerate(observations):
                     parent = None
                     phase = 'remote_failure'
@@ -1058,6 +1072,25 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
                                 report['posts'].append({'sourceId': parent, 'retrievalPostId': item['retrievalPostId'],
                                                         'state': 'skipped', 'reason': exclusion, 'reaction': 'not_requested'})
                                 continue
+                        try:
+                            published_dt = datetime.fromisoformat(item.get('publishedAt')).astimezone(TAIPEI)
+                        except (ValueError, TypeError, OverflowError):
+                            published_dt = None
+                        if since_dt is not None:
+                            if published_dt is None:
+                                report['counts']['missingDatePosts'] += 1
+                                report['counts']['skippedPosts'] += 1
+                                report['posts'].append({'sourceId': parent, 'retrievalPostId': item['retrievalPostId'],
+                                                        'state': 'skipped', 'reason': 'missing_date', 'reaction': 'not_requested'})
+                                continue
+                            if published_dt <= since_dt:
+                                report['counts']['outOfRangePosts'] += 1
+                                report['counts']['skippedPosts'] += 1
+                                report['posts'].append({'sourceId': parent, 'retrievalPostId': item['retrievalPostId'],
+                                                        'state': 'skipped', 'reason': 'not_newer_than_since', 'reaction': 'not_requested'})
+                                continue
+                        if published_dt is not None and (latest_published_dt is None or published_dt > latest_published_dt):
+                            latest_published_dt = published_dt
                         # Signed attachment image URLs can rotate independently of a
                         # post's contents and must not invalidate or enter cache metadata.
                         metadata = _post_metadata_hash(item)
@@ -1069,13 +1102,28 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
                                 and cached['galleryFingerprint'] == _gallery_cache_fingerprint(root, item)):
                             _check_feedback_current(root, engine.negative_profile['fingerprint'])
                             cached_audit = cached.get('audit', {})
-                            _conditional_reaction(root, item, cached_audit, profile, auto_like, simulate, report, state,
-                                                  engine.negative_profile['fingerprint'])
+                            if not dry_run:
+                                _conditional_reaction(root, item, cached_audit, profile, auto_like, simulate, report, state,
+                                                      engine.negative_profile['fingerprint'])
                             report['counts']['skippedPosts'] += 1
                             report['counts']['cachedPosts'] += 1
                             report['posts'].append({**cached_audit, 'state': 'skipped', 'reason': 'already_processed',
                                                     'checkMode': 'cached', 'newInspectedPhotoCount': 0})
-                            _atomic_json(root, 'daily-state.json', state)
+                            if not dry_run:
+                                _atomic_json(root, 'daily-state.json', state)
+                            continue
+                        if dry_run:
+                            report['counts']['processedPosts'] += 1
+                            report['posts'].append({
+                                'sourceId': parent,
+                                'retrievalPostId': item['retrievalPostId'],
+                                'state': 'dry_run',
+                                'publishedAt': item['publishedAt'],
+                                'sourceUrl': item['sourceUrl'],
+                                'title': item['title'],
+                                'photoCount': len(item['photoIds']),
+                                'reaction': 'suppressed_dry_run',
+                            })
                             continue
                         phase = 'download_failure'
                         _manual_progress(root, progress_id, 'downloading', completedPosts=completed_posts,
@@ -1186,18 +1234,26 @@ def run_daily(root=ROOT, discovery_file=None, simulate=False, threshold=0.5, env
             _manual_progress(root, progress_id, 'finalizing', completedPosts=report['counts']['processedPosts'] +
                              report['counts']['skippedPosts'] + report['counts']['failedPosts'],
                              totalPosts=report['counts']['discoveredPosts'])
+            if latest_published_dt is not None:
+                report['latestPublishedAt'] = format_taipei_iso(latest_published_dt)
+            if dry_run:
+                report['finishedAt'] = datetime.now(timezone.utc).isoformat()
+                report['lastRunAt'] = report['finishedAt']
+                report['discoveryMode'] = report['discovery']['mode']
+                return report
             return _persist_report(root, report)
     except Exception as error:
         reason = _reason(error, 'local_storage')
         report.update(state='blocked', reason=reason, message=MESSAGES[reason], finishedAt=datetime.now(timezone.utc).isoformat())
         report['lastRunAt'] = report['finishedAt']
         report['discoveryMode'] = report['discovery']['mode']
-        try:
-            # Rejected triggers have their own audit, without overwriting an active job status.
-            # If manifest persistence failed, replace any earlier archive with this honest result.
-            _atomic_json(root, 'runs/' + report['runId'] + '.json', report)
-        except Exception:
-            pass  # The sanitized local-storage result is still returned when disk writes are unavailable.
+        if not dry_run:
+            try:
+                # Rejected triggers have their own audit, without overwriting an active job status.
+                # If manifest persistence failed, replace any earlier archive with this honest result.
+                _atomic_json(root, 'runs/' + report['runId'] + '.json', report)
+            except Exception:
+                pass  # The sanitized local-storage result is still returned when disk writes are unavailable.
         return report
 
 
@@ -1212,6 +1268,7 @@ def main(argv=None):
     parser.add_argument('--force-recheck', action='store_true', help='重新下載並比對範圍內完整照片貼文，略過既有檢查快取')
     parser.add_argument('--start-date', help='台北開始日期 YYYY-MM-DD，須與結束日期一起指定')
     parser.add_argument('--end-date', help='台北結束日期 YYYY-MM-DD，包含當天')
+    parser.add_argument('--since', help='只處理發布時間嚴格晚於此時間戳（ISO-8601 或 YYYY/MM/DD）的貼文')
     def progress_identifier(value):
         try:
             if str(uuid.UUID(value)) != value:
@@ -1232,7 +1289,8 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
     report = run_daily(arguments.root, arguments.discovery_file, arguments.simulate, arguments.threshold, arguments.env_file,
                        start_date=arguments.start_date, end_date=arguments.end_date, max_scrolls=arguments.max_scrolls,
-                       force_recheck=arguments.force_recheck, progress_id=arguments.progress_id, post_url=arguments.post_url)
+                       force_recheck=arguments.force_recheck, progress_id=arguments.progress_id, post_url=arguments.post_url,
+                       since_timestamp=arguments.since)
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
     return 0 if report['state'] == 'complete' else 2 if report['state'] == 'partial' else 1
 
