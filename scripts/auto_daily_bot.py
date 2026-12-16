@@ -154,13 +154,25 @@ def format_daily_summary(summary: dict) -> str:
     for item in r.get("pending", []):
         lines.append(f"   - 待補傳（保留檔案）：{item.get('reelId')}（{item.get('reason', 'pending')}）")
 
+    def _count(val) -> int:
+        if isinstance(val, bool):
+            return 0
+        if isinstance(val, int):
+            return val
+        if isinstance(val, (list, tuple, set)):
+            return len(val)
+        return 0
+
     c = summary["cleanup"]
     if c.get("skipped"):
         lines.append(f"4. 空間清理：已暫停保留（{c.get('reason')}）")
     else:
+        dl_cnt = _count(c.get("removedDownloads", 0))
+        media_cnt = _count(c.get("removedMediaMp4s", c.get("removedMedia", 0)))
+        clip_cnt = _count(c.get("removedClipBatches", 0))
+        freed = c.get("freedFormatted") or c.get("freedMB") or "0.0 MB"
         lines.append(
-            f"4. 空間清理：刪除下載 {len(c.get('removedDownloads', []))} 檔、"
-            f"原片 {len(c.get('removedMedia', []))} 檔、釋放 {c.get('freedMB', '0.0 MB')}"
+            f"4. 空間清理：刪除下載 {dl_cnt} 檔、原片 {media_cnt} 檔、剪輯批次 {clip_cnt} 個、釋放 {freed}"
         )
 
     d = summary["deploy"]
@@ -428,7 +440,8 @@ def run_auto_daily(
     else:
         cleanup_call = cleanup_fn or (lambda r: cleanup_videos.cleanup_videos(r, dry_run=False))
         cleanup_summary = {"skipped": False, **cleanup_call(root)}
-        log(f"  -> 已清理 {cleanup_summary.get('freedMB', '0.0 MB')}")
+        freed_text = cleanup_summary.get("freedFormatted") or cleanup_summary.get("freedMB") or "0.0 MB"
+        log(f"  -> 已清理 {freed_text}")
 
     # 6. Online sync (sunnyegg.web.app + YT playlist)
     log("[6/6] 同步線上網站與播放清單...")

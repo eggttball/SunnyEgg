@@ -546,6 +546,31 @@ class AutoDailyBotTests(unittest.TestCase):
             self.assertEqual(res_browser["reels"][0]["publishedDate"], "2026/12/16")
             self.assertEqual(res_browser["reels"][0]["publishedAt"], "2026-12-16T19:45:00+08:00")
 
+    def test_format_daily_summary_accepts_cleanup_videos_int_counts(self):
+        summary = {
+            "finishedAt": "2026-12-16T22:59:00+08:00",
+            "state": "complete",
+            "token": {"state": "ok", "message": "FB Token 有效"},
+            "photos": {"since": "2026-12-15T20:00:00+08:00", "state": "complete", "processedPosts": 0, "candidatePhotos": 0, "skippedPosts": 0, "message": ""},
+            "reels": {"since": "2026-12-15T20:00:00+08:00", "discoveredCount": 0, "uploaded": [], "noMatch": [], "pending": []},
+            "cleanup": {
+                "skipped": False,
+                "removedDownloads": 2,
+                "removedMediaMp4s": 1,
+                "removedClipBatches": 1,
+                "freedFormatted": "12.5 MB",
+            },
+            "deploy": {
+                "ytPlaylist": {"message": "無新影片需更新"},
+                "firebaseSync": {"message": "無新照片需同步"},
+                "gitPublish": {"message": "沒有需要推送的網站檔案變更"},
+            },
+            "watermarks": {"lastPhotoPublishedAt": "2026-12-15T20:00:00+08:00", "lastReelPublishedAt": "2026-12-15T20:00:00+08:00"},
+            "errors": [],
+        }
+        text = auto_daily_bot.format_daily_summary(summary)
+        self.assertIn("刪除下載 2 檔、原片 1 檔、剪輯批次 1 個、釋放 12.5 MB", text)
+
 
 if __name__ == "__main__":
     unittest.main()
