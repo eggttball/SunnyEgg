@@ -18,6 +18,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from cleanup_videos import youtube_uploaded_reel_ids
 from common import MediaError, load_manifest, safe_data_path
 from daily_watermark import TAIPEI, format_taipei_iso, max_iso_timestamp, parse_since_timestamp
+import facebook
 import reel_pipeline
 
 ROOT = SCRIPT_DIR.parent
@@ -85,7 +86,7 @@ def probe_reel_metadata(
     except ValueError as error:
         raise ReelDiscoveryError(f"Reel 中繼資料 JSON 解析失敗（{reel_url}）") from error
 
-    ts = info.get("timestamp") or info.get("release_timestamp")
+    ts = info.get("timestamp") or info.get("release_timestamp") or info.get("modified_timestamp")
     dt: datetime | None = None
     if isinstance(ts, (int, float)):
         dt = datetime.fromtimestamp(float(ts), tz=timezone.utc).astimezone(TAIPEI)
@@ -98,6 +99,119 @@ def probe_reel_metadata(
         "publishedDate": dt.strftime("%Y/%m/%d") if dt is not None else None,
         "title": info.get("title") if isinstance(info.get("title"), str) else None,
     }
+
+
+def probe_reel_graph_api(
+    reel_id: str,
+    root: Path = ROOT,
+    env_file: Path | None = None,
+) -> dict | None:
+    """Query Facebook Graph API for a Reel's created_time / updated_time, returning None on any failure."""
+    env_path = Path(env_file) if env_file is not None else (Path(root) / ".env")
+    if not env_path.is_file():
+        return None
+    try:
+        settings = facebook.load_environment_file(env_path)
+    except (MediaError, OSError, ValueError):
+        return None
+    token = settings.get("FB_ACCESS_TOKEN")
+    version = settings.get("FB_GRAPH_VERSION", "v24.0")
+    if not token:
+        return None
+    try:
+        payload = facebook.graph_json(
+            f"https://graph.facebook.com/{version}/{reel_id}?fields=id,created_time,updated_time",
+            token,
+        )
+    except (facebook.FetchError, MediaError, OSError, ValueError):
+        return None
+    raw_time = payload.get("created_time") or payload.get("updated_time")
+    if not isinstance(raw_time, str) or not raw_time.strip():
+        return None
+    try:
+        dt = parse_since_timestamp(raw_time)
+    except MediaError:
+        return None
+    if dt is None:
+        return None
+    return {
+        "publishedAt": format_taipei_iso(dt),
+        "publishedDate": dt.strftime("%Y/%m/%d"),
+        "source": "graph_api",
+    }
+
+
+def probe_reel_browser(reel_url: str, root: Path = ROOT) -> dict | None:
+    """Open a Reel page in Playwright browser-collector to extract embedded Relay JSON or visible date."""
+    profile = _configured_profile(root)
+    collector = Path(root) / "scripts" / "browser-collector.mjs"
+    try:
+        proc = subprocess.run(
+            ["node", str(collector), "inspect-reel", "--profile", str(profile), "--url", reel_url],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if not proc.stdout.strip():
+        return None
+    try:
+        body = json.loads(proc.stdout.strip().splitlines()[-1])
+    except ValueError:
+        return None
+    if not isinstance(body, dict) or body.get("state") != "complete" or not body.get("publishedAt"):
+        return None
+    try:
+        dt = parse_since_timestamp(body["publishedAt"])
+    except MediaError:
+        return None
+    if dt is None:
+        return None
+    return {
+        "publishedAt": format_taipei_iso(dt),
+        "publishedDate": dt.strftime("%Y/%m/%d"),
+        "source": "browser",
+    }
+
+
+def resolve_reel_published_info(
+    reel_id: str,
+    source_url: str,
+    *,
+    root: Path = ROOT,
+    env_file: Path | None = None,
+    yt_dlp_path: str = DEFAULT_YT_DLP,
+    cookies_browser: str = DEFAULT_COOKIES_BROWSER,
+    metadata_probe_fn=None,
+    graph_probe_fn=None,
+    browser_probe_fn=None,
+) -> dict:
+    """Resolve Reel publish date across yt-dlp -> Graph API -> Playwright inspect-reel."""
+    probe_yt = metadata_probe_fn or (
+        lambda url: probe_reel_metadata(url, yt_dlp_path=yt_dlp_path, cookies_browser=cookies_browser)
+    )
+    probe_graph = graph_probe_fn or (lambda rid: probe_reel_graph_api(rid, root=root, env_file=env_file))
+    probe_browser = browser_probe_fn or (lambda url: probe_reel_browser(url, root=root))
+
+    try:
+        meta = probe_yt(source_url) or {}
+    except ReelDiscoveryError:
+        meta = {}
+    if meta.get("publishedAt"):
+        return meta
+
+    graph_meta = probe_graph(reel_id) or {}
+    if graph_meta.get("publishedAt"):
+        return graph_meta
+
+    browser_meta = probe_browser(source_url) or {}
+    if browser_meta.get("publishedAt"):
+        return browser_meta
+
+    return {"publishedAt": None, "publishedDate": None}
 
 
 def _manifest_reel_timestamps(root: Path) -> dict[str, str]:
@@ -125,10 +239,13 @@ def discover_new_reels(
     consecutive_older_limit: int = 3,
     exclude_ids: set[str] | None = None,
     discovery_file: Path | None = None,
+    env_file: Path | None = None,
     yt_dlp_path: str = DEFAULT_YT_DLP,
     cookies_browser: str = DEFAULT_COOKIES_BROWSER,
     browser_discover_fn=None,
     metadata_probe_fn=None,
+    graph_probe_fn=None,
+    browser_probe_fn=None,
 ) -> dict:
     """Discover unseen Reels published strictly after since_timestamp, sorted oldest-to-newest."""
     root = Path(root).resolve()
@@ -157,8 +274,11 @@ def discover_new_reels(
         }
 
     raw_reels = raw_discovery.get("reels") or []
-    probe_fn = metadata_probe_fn or (
-        lambda url: probe_reel_metadata(url, yt_dlp_path=yt_dlp_path, cookies_browser=cookies_browser)
+    effective_graph_probe = graph_probe_fn if graph_probe_fn is not None else (
+        (lambda _rid: None) if discovery_file is not None else None
+    )
+    effective_browser_probe = browser_probe_fn if browser_probe_fn is not None else (
+        (lambda _url: None) if discovery_file is not None else None
     )
 
     skipped_uploaded = 0
@@ -185,7 +305,17 @@ def discover_new_reels(
         pub_at = item.get("publishedAt") or known_ts.get(reel_id)
         pub_date = item.get("publishedDate")
         if not pub_at:
-            meta = probe_fn(source_url)
+            meta = resolve_reel_published_info(
+                reel_id,
+                source_url,
+                root=root,
+                env_file=env_file,
+                yt_dlp_path=yt_dlp_path,
+                cookies_browser=cookies_browser,
+                metadata_probe_fn=metadata_probe_fn,
+                graph_probe_fn=effective_graph_probe,
+                browser_probe_fn=effective_browser_probe,
+            )
             pub_at = meta.get("publishedAt")
             pub_date = meta.get("publishedDate")
 

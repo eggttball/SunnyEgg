@@ -731,3 +731,45 @@ test('discover-reels command is accepted and invokes Playwright', async t => {
   assert.equal(result.state, 'complete');
   assert.deepEqual(result.reels, [{ reelId: '987654321', sourceUrl: 'https://www.facebook.com/reel/987654321' }]);
 });
+
+test('parseTaipeiDateText parses Chinese absolute, yearless, and relative dates', () => {
+  const nowMs = Date.parse('2026-12-16T12:00:00Z');
+  assert.equal(collector.parseTaipeiDateText('2026年12月15日', nowMs), '2026-12-15T15:59:59.000Z');
+  assert.equal(collector.parseTaipeiDateText('12月15日', nowMs), '2026-12-15T15:59:59.000Z');
+  assert.equal(collector.parseTaipeiDateText('3小時', nowMs), '2026-12-16T09:00:00.000Z');
+  assert.equal(collector.parseTaipeiDateText('2天', nowMs), '2026-12-14T12:00:00.000Z');
+});
+
+test('inspect-reel extracts creation_time from Relay JSON via Playwright', async t => {
+  const profile = await profileFixture(t);
+  const result = await run(['inspect-reel', '--profile', profile, '--url', 'https://www.facebook.com/reel/1955323239166057'], {
+    loadPlaywright: async () => ({
+      chromium: {
+        executablePath: () => process.execPath,
+        launchPersistentContext: async () => ({
+          pages: () => [{
+            goto: async () => {},
+            waitForTimeout: async () => {},
+            evaluate: async (fn) => {
+              const src = fn.toString();
+              if (src.includes('authenticated')) {
+                return { authenticated: true, loginForm: false, unavailable: false };
+              }
+              return {
+                found: { '1955323239166057': '2026-12-15T12:00:00.000Z' },
+                metaPublished: null,
+                utime: null,
+                textCandidates: [],
+              };
+            },
+          }],
+          newPage: async () => { throw new Error('unexpected newPage'); },
+          close: async () => {},
+        }),
+      },
+    }),
+  });
+  assert.equal(result.state, 'complete');
+  assert.equal(result.reelId, '1955323239166057');
+  assert.equal(result.publishedAt, '2026-12-15T12:00:00.000Z');
+});

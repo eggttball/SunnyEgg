@@ -712,13 +712,36 @@ def run_pipeline(
                 mp4_path = Path(dl_info["file"])
 
     # Resolve publication date early so manifest import & YouTube upload share the same date
+    fallback_published_at = None
+    has_direct_date = (
+        published_date is not None
+        or dl_info.get("timestamp") not in (None, "", "NA", "null", "None")
+        or dl_info.get("release_timestamp") not in (None, "", "NA", "null", "None")
+        or (isinstance(dl_info.get("upload_date"), str) and dl_info["upload_date"].strip() not in ("", "NA", "unknown", "None"))
+        or date_from_filename(None if existing_post is not None else mp4_path) is not None
+        or (existing_post is not None and isinstance(existing_post.get("publishedAt"), str) and bool(existing_post["publishedAt"].strip()))
+        or existing_date is not None
+    )
+    if not has_direct_date and downloader is None and skip_download_file is None:
+        try:
+            import discover_reels
+            graph_meta = discover_reels.probe_reel_graph_api(reel_id, root=root)
+            if graph_meta and graph_meta.get("publishedAt"):
+                fallback_published_at = graph_meta["publishedAt"]
+            elif not no_browser:
+                browser_meta = discover_reels.probe_reel_browser(canonical_url, root=root)
+                if browser_meta and browser_meta.get("publishedAt"):
+                    fallback_published_at = browser_meta["publishedAt"]
+        except Exception:
+            pass
+
     pub_date, published_at_iso = resolve_published_date(
         explicit_date=published_date,
         timestamp=dl_info.get("timestamp"),
         release_timestamp=dl_info.get("release_timestamp"),
         upload_date=dl_info.get("upload_date"),
         downloaded_path=None if existing_post is not None else mp4_path,
-        imported_published_at=existing_post.get("publishedAt") if existing_post is not None else None,
+        imported_published_at=(existing_post.get("publishedAt") if existing_post is not None else None) or fallback_published_at,
         existing_date=existing_date,
         prompt_fn=prompt_fn,
     )

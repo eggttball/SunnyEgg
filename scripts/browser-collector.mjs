@@ -84,6 +84,76 @@ export function normalizeReelLink(value) {
   } catch { return null; }
 }
 
+export function parseTaipeiDateText(text, nowMs = Date.now()) {
+  if (typeof text !== 'string') return null;
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+
+  const taipeiFromParts = (year, month, day, hour = 23, minute = 59, second = 59) => {
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    const utcMs = Date.UTC(year, month - 1, day, hour - 8, minute, second);
+    const check = new Date(utcMs + 8 * 3600 * 1000);
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+    return new Date(utcMs).toISOString();
+  };
+
+  // Absolute ISO or slash date: 2026-12-15 or 2026/12/15
+  let m = /\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/.exec(cleaned);
+  if (m) {
+    return taipeiFromParts(Number(m[1]), Number(m[2]), Number(m[3]));
+  }
+
+  // Absolute Chinese date: 2026年12月15日 (optional 上午/下午 HH:MM)
+  m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*(上午|下午)?\s*(\d{1,2}):(\d{2}))?/.exec(cleaned);
+  if (m) {
+    let hour = m[5] !== undefined ? Number(m[5]) : 23;
+    const minute = m[6] !== undefined ? Number(m[6]) : 59;
+    const second = m[5] !== undefined ? 0 : 59;
+    if (m[4] === '下午' && hour < 12) hour += 12;
+    if (m[4] === '上午' && hour === 12) hour = 0;
+    return taipeiFromParts(Number(m[1]), Number(m[2]), Number(m[3]), hour, minute, second);
+  }
+
+  // Yearless Chinese date: 12月15日 (optional 上午/下午 HH:MM)
+  m = /(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*(上午|下午)?\s*(\d{1,2}):(\d{2}))?/.exec(cleaned);
+  if (m) {
+    const taipeiNow = new Date(nowMs + 8 * 3600 * 1000);
+    let year = taipeiNow.getUTCFullYear();
+    const month = Number(m[1]);
+    const day = Number(m[2]);
+    let hour = m[4] !== undefined ? Number(m[4]) : 23;
+    const minute = m[5] !== undefined ? Number(m[5]) : 59;
+    const second = m[4] !== undefined ? 0 : 59;
+    if (m[3] === '下午' && hour < 12) hour += 12;
+    if (m[3] === '上午' && hour === 12) hour = 0;
+    let iso = taipeiFromParts(year, month, day, hour, minute, second);
+    if (iso && Date.parse(iso) - nowMs > 2 * 86400 * 1000) {
+      iso = taipeiFromParts(year - 1, month, day, hour, minute, second);
+    }
+    return iso;
+  }
+
+  // Relative Chinese/English time: N分鐘, N小時, N天, 昨天/Yesterday
+  m = /^(\d+)\s*(?:分鐘|minutes?|mins?)(?:前|\s*ago)?$/i.exec(cleaned) || /\b(\d+)\s*(?:分鐘|minutes?|mins?)(?:前|\s*ago)/i.exec(cleaned);
+  if (m) return new Date(nowMs - Number(m[1]) * 60 * 1000).toISOString();
+
+  m = /^(\d+)\s*(?:小時|hours?|hrs?)(?:前|\s*ago)?$/i.exec(cleaned) || /\b(\d+)\s*(?:小時|hours?|hrs?)(?:前|\s*ago)/i.exec(cleaned);
+  if (m) return new Date(nowMs - Number(m[1]) * 3600 * 1000).toISOString();
+
+  m = /^(\d+)\s*(?:天|days?)(?:前|\s*ago)?$/i.exec(cleaned) || /\b(\d+)\s*(?:天|days?)(?:前|\s*ago)/i.exec(cleaned);
+  if (m) return new Date(nowMs - Number(m[1]) * 86400 * 1000).toISOString();
+
+  if (/^(?:昨天|昨日|yesterday)\b/i.test(cleaned)) {
+    const taipeiYesterday = new Date(nowMs + 8 * 3600 * 1000 - 86400 * 1000);
+    return taipeiFromParts(
+      taipeiYesterday.getUTCFullYear(),
+      taipeiYesterday.getUTCMonth() + 1,
+      taipeiYesterday.getUTCDate()
+    );
+  }
+  return null;
+}
+
 export function collectObservations(observations) {
   const posts = [], seen = new Set(), videoUrls = new Set(), reels = [], seenReels = new Set();
   for (const item of observations) {
@@ -288,6 +358,77 @@ async function discover(profile, maxScrolls, loadPlaywright, progressId=null) {
   } finally {await context.close();}
 }
 
+async function extractReelTimestampsFromPage(page, targetReelIds, includePageFallback = false) {
+  return page.evaluate(({ ids, allowFallback }) => {
+    const wanted = new Set(ids);
+    const found = {};
+    let budget = 60000, totalBytes = 0;
+    const isValidUnix = ts => typeof ts === 'number' && Number.isFinite(ts) && ts >= 1500000000 && ts <= 4102444800;
+
+    for (const script of document.querySelectorAll('script[type="application/json"]')) {
+      const text = script.textContent || '';
+      totalBytes += text.length;
+      if (totalBytes > 16 * 1024 * 1024) break;
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { continue; }
+      const stack = [[parsed, 0]];
+      while (stack.length) {
+        if (--budget < 0) break;
+        const [value, depth] = stack.pop();
+        if (!value || typeof value !== 'object' || depth > 50) continue;
+
+        const ts = isValidUnix(value.creation_time)
+          ? value.creation_time
+          : isValidUnix(value.publish_time)
+            ? value.publish_time
+            : null;
+        if (ts !== null) {
+          const candidates = [value.id, value.video_id, value.media_id, value.post_id]
+            .filter(v => typeof v === 'string' && /^\d+$/.test(v));
+          if (typeof value.url === 'string') {
+            const m = /\/reel\/(\d+)/.exec(value.url);
+            if (m) candidates.push(m[1]);
+          }
+          for (const cid of candidates) {
+            if (wanted.has(cid) && !found[cid]) {
+              found[cid] = new Date(ts * 1000).toISOString();
+            }
+          }
+          if (allowFallback && ids.length === 1 && !found[ids[0]] &&
+              ['Video', 'Story', 'ShortFormVideo', 'Feedback'].includes(value.__typename)) {
+            found[ids[0]] = new Date(ts * 1000).toISOString();
+          }
+        }
+        for (const child of Object.values(value)) {
+          if (child && typeof child === 'object') stack.push([child, depth + 1]);
+        }
+      }
+      if (budget < 0) break;
+    }
+
+    let metaPublished = null;
+    let utime = null;
+    const textCandidates = [];
+    if (allowFallback && ids.length === 1 && !found[ids[0]]) {
+      const meta = document.querySelector('meta[property="article:published_time"]');
+      if (meta && typeof meta.content === 'string' && meta.content.trim()) {
+        metaPublished = meta.content.trim();
+      }
+      const abbr = document.querySelector('abbr[data-utime]');
+      if (abbr) {
+        const rawUtime = Number(abbr.getAttribute('data-utime'));
+        if (isValidUnix(rawUtime)) utime = new Date(rawUtime * 1000).toISOString();
+      }
+      for (const el of document.querySelectorAll('a[href*="/reel/"], a[href*="story_fbid"], span[id], abbr')) {
+        const txt = (el.getAttribute('aria-label') || el.textContent || '').trim();
+        if (txt && txt.length <= 60) textCandidates.push(txt);
+        if (textCandidates.length >= 40) break;
+      }
+    }
+    return { found, metaPublished, utime, textCandidates };
+  }, { ids: targetReelIds, allowFallback: includePageFallback });
+}
+
 async function discoverReels(profile, maxScrolls, loadPlaywright) {
   const deadline = Date.now() + 180000;
   const context = await contextFor(profile, false, loadPlaywright);
@@ -323,6 +464,16 @@ async function discoverReels(profile, maxScrolls, loadPlaywright) {
           await page.waitForTimeout(800);
         }
       }
+
+      if (seenReels.size > 0) {
+        try {
+          const extracted = await extractReelTimestampsFromPage(page, [...seenReels.keys()], false);
+          for (const [rid, iso] of Object.entries(extracted?.found || {})) {
+            const entry = seenReels.get(rid);
+            if (entry && !entry.publishedAt && iso) entry.publishedAt = iso;
+          }
+        } catch {}
+      }
     }
     if (blocked) {
       return { version: 1, state: 'blocked', capturedAt, reels: [], reason: blocked, message: MESSAGES[blocked] || 'Facebook 登入或粉專讀取失敗。' };
@@ -334,6 +485,61 @@ async function discoverReels(profile, maxScrolls, loadPlaywright) {
       reels: [...seenReels.values()],
       reason: null,
       message: `已掃描粉專 Reels 列表（共發現 ${seenReels.size} 支）。`,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+async function inspectReel(profile, value, loadPlaywright) {
+  const norm = normalizeReelLink(value);
+  if (!norm) throw new CollectorError('invalid_arguments');
+  const context = await contextFor(profile, false, loadPlaywright);
+  const capturedAt = new Date().toISOString();
+  try {
+    const page = context.pages()[0] || await context.newPage();
+    await navigate(page, norm.sourceUrl);
+    await page.waitForTimeout(1500);
+    const stateCheck = await page.evaluate(() => {
+      const text = document.body.innerText.slice(0, 6000);
+      return {
+        authenticated: !!document.querySelector('[aria-label^="帳號"],[aria-label^="Account"],[aria-label*="你的個人檔案"],[aria-label*="Your profile"]'),
+        loginForm: !!document.querySelector('input[name="email"],input[name="pass"]'),
+        unavailable: /內容暫時無法顯示|此內容目前無法查看|This content isn't available/.test(text),
+      };
+    });
+    if (stateCheck.loginForm || !stateCheck.authenticated) {
+      return { version: 1, state: 'blocked', capturedAt, reelId: norm.reelId, sourceUrl: norm.sourceUrl, publishedAt: null, reason: 'login_required', message: MESSAGES.login_required };
+    }
+    if (stateCheck.unavailable) {
+      return { version: 1, state: 'blocked', capturedAt, reelId: norm.reelId, sourceUrl: norm.sourceUrl, publishedAt: null, reason: 'post_unavailable', message: MESSAGES.post_unavailable };
+    }
+    const extracted = await extractReelTimestampsFromPage(page, [norm.reelId], true);
+    let publishedAt = extracted?.found?.[norm.reelId] || null;
+    if (!publishedAt && extracted?.metaPublished && !Number.isNaN(Date.parse(extracted.metaPublished))) {
+      publishedAt = new Date(Date.parse(extracted.metaPublished)).toISOString();
+    }
+    if (!publishedAt && extracted?.utime) {
+      publishedAt = extracted.utime;
+    }
+    if (!publishedAt && Array.isArray(extracted?.textCandidates)) {
+      for (const candidate of extracted.textCandidates) {
+        const parsed = parseTaipeiDateText(candidate);
+        if (parsed) {
+          publishedAt = parsed;
+          break;
+        }
+      }
+    }
+    return {
+      version: 1,
+      state: 'complete',
+      capturedAt,
+      reelId: norm.reelId,
+      sourceUrl: norm.sourceUrl,
+      publishedAt: publishedAt || null,
+      reason: null,
+      message: publishedAt ? '已取得 Reel 發布時間。' : '無法從 Reel 頁面取得發布時間。',
     };
   } finally {
     await context.close();
@@ -786,9 +992,9 @@ export async function main(args=process.argv.slice(2), {loadPlaywright=()=>impor
   const command=args.shift();
   const options={};
   while(args.length) {const key=args.shift();if(!['--profile','--max-scrolls','--url','--photo-id','--progress-id'].includes(key) || !args.length || Object.hasOwn(options,key)) throw new CollectorError('invalid_arguments');options[key]=args.shift();}
-  if(!['login','discover','discover-reels','inspect-post','collect-post-photos','react','react-photo'].includes(command) || !options['--profile'] ||
+  if(!['login','discover','discover-reels','inspect-post','inspect-reel','collect-post-photos','react','react-photo'].includes(command) || !options['--profile'] ||
       (command!=='react-photo' && Object.hasOwn(options,'--photo-id')) ||
-      (!['discover','inspect-post','collect-post-photos','react'].includes(command) && Object.hasOwn(options,'--url')) ||
+      (!['discover','inspect-post','inspect-reel','collect-post-photos','react'].includes(command) && Object.hasOwn(options,'--url')) ||
       (!['discover','collect-post-photos'].includes(command) && Object.hasOwn(options,'--progress-id')) ||
       (Object.hasOwn(options,'--progress-id') && !PROGRESS_ID.test(options['--progress-id']))) throw new CollectorError('invalid_arguments');
   if(command==='react-photo') {
@@ -847,6 +1053,7 @@ export async function main(args=process.argv.slice(2), {loadPlaywright=()=>impor
     return discoverReels(options['--profile'],max,loadPlaywright);
   }
   if(command==='inspect-post' && options['--url']) return inspectPost(options['--profile'],options['--url'],loadPlaywright);
+  if(command==='inspect-reel' && options['--url']) return inspectReel(options['--profile'],options['--url'],loadPlaywright);
   if(command==='collect-post-photos' && options['--url']) return collectPostPhotos(options['--profile'],options['--url'],loadPlaywright,options['--progress-id'] || null);
   if(command==='react' && options['--url']) return react(options['--profile'],options['--url'],loadPlaywright);
   throw new CollectorError('invalid_arguments');

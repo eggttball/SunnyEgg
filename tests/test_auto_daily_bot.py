@@ -502,6 +502,50 @@ class AutoDailyBotTests(unittest.TestCase):
             self.assertTrue(any("[6/6]" in line for line in progress_logs))
             self.assertFalse((root / "data/runs/auto-daily-latest.json").exists())
 
+    def test_discover_reels_date_fallback_chain_graph_and_browser(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "public").mkdir(parents=True)
+            (root / "public/index.html").write_text("", encoding="utf-8")
+
+            # 1) yt-dlp returns None -> falls back to Graph API
+            res_graph = discover_reels.discover_new_reels(
+                root,
+                since_timestamp="2026-12-15T00:00:00+08:00",
+                browser_discover_fn=lambda _r, _s: {
+                    "state": "complete",
+                    "reels": [{"reelId": "1955323239166057", "sourceUrl": "https://www.facebook.com/reel/1955323239166057"}],
+                },
+                metadata_probe_fn=lambda _u: {"publishedAt": None, "publishedDate": None},
+                graph_probe_fn=lambda rid: {
+                    "publishedAt": "2026-12-16T08:30:00+08:00",
+                    "publishedDate": "2026/12/16",
+                } if rid == "1955323239166057" else None,
+                browser_probe_fn=lambda _u: self.fail("browser fallback should not be called when Graph API succeeds"),
+            )
+            self.assertEqual(len(res_graph["reels"]), 1)
+            self.assertEqual(res_graph["reels"][0]["publishedDate"], "2026/12/16")
+            self.assertEqual(res_graph["reels"][0]["publishedAt"], "2026-12-16T08:30:00+08:00")
+
+            # 2) yt-dlp and Graph API both return None -> falls back to Playwright inspect-reel
+            res_browser = discover_reels.discover_new_reels(
+                root,
+                since_timestamp="2026-12-15T00:00:00+08:00",
+                browser_discover_fn=lambda _r, _s: {
+                    "state": "complete",
+                    "reels": [{"reelId": "1955323239166057", "sourceUrl": "https://www.facebook.com/reel/1955323239166057"}],
+                },
+                metadata_probe_fn=lambda _u: {"publishedAt": None, "publishedDate": None},
+                graph_probe_fn=lambda _rid: None,
+                browser_probe_fn=lambda _u: {
+                    "publishedAt": "2026-12-16T19:45:00+08:00",
+                    "publishedDate": "2026/12/16",
+                },
+            )
+            self.assertEqual(len(res_browser["reels"]), 1)
+            self.assertEqual(res_browser["reels"][0]["publishedDate"], "2026/12/16")
+            self.assertEqual(res_browser["reels"][0]["publishedAt"], "2026-12-16T19:45:00+08:00")
+
 
 if __name__ == "__main__":
     unittest.main()
