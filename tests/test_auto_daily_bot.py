@@ -19,6 +19,7 @@ import discover_reels
 import facebook
 import facebook_token
 import recognize
+import send_gmail
 import upload_youtube
 
 
@@ -570,6 +571,92 @@ class AutoDailyBotTests(unittest.TestCase):
         }
         text = auto_daily_bot.format_daily_summary(summary)
         self.assertIn("刪除下載 2 檔、原片 1 檔、剪輯批次 1 個、釋放 12.5 MB", text)
+
+    def test_send_gmail_least_privilege_scope_and_non_interactive_guard(self):
+        import base64
+        self.assertEqual(send_gmail.SCOPES, ("https://www.googleapis.com/auth/gmail.send",))
+
+        sent_payloads = []
+
+        class StubSend:
+            def __init__(self, body):
+                self._body = body
+
+            def execute(self):
+                sent_payloads.append(self._body)
+                return {"id": "msg-123"}
+
+        class StubMessages:
+            def send(self, userId, body):
+                assert userId == "me"
+                return StubSend(body)
+
+        class StubUsers:
+            def messages(self):
+                return StubMessages()
+
+        class StubGmail:
+            def users(self):
+                return StubUsers()
+
+        res = send_gmail.send_email(
+            "eggttball@muse.ai",
+            "[SunnyEgg 每日摘要] 2026-12-17",
+            "測試摘要內容",
+            gmail_client=StubGmail(),
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["messageId"], "msg-123")
+        raw_bytes = base64.urlsafe_b64decode(sent_payloads[0]["raw"])
+        self.assertIn(b"To: eggttball@muse.ai", raw_bytes)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "data").mkdir(parents=True)
+            (root / "data/youtube-client-secret.json").write_text('{"installed":{"client_id":"x"}}', encoding="utf-8")
+            with self.assertRaises(send_gmail.GmailError):
+                send_gmail.send_email(
+                    "eggttball@muse.ai",
+                    "test",
+                    "body",
+                    root=root,
+                    interactive=False,
+                )
+
+    def test_auto_daily_bot_notifies_muse_on_real_run_and_skips_dry_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            daily_watermark.save_auto_state(root, {
+                "lastPhotoPublishedAt": "2026-12-16T20:00:00+08:00",
+                "lastReelPublishedAt": "2026-12-16T20:00:00+08:00",
+                "pendingReels": [],
+            })
+            sent = []
+            dry = auto_daily_bot.run_auto_daily(
+                root,
+                dry_run=True,
+                skip_token_check=True,
+                daily_runner_fn=lambda *a, **kw: {"state": "complete", "counts": {"processedPosts": 0, "candidatePhotos": 0, "skippedPosts": 0, "failedPosts": 0}},
+                reel_discover_fn=lambda *a, **kw: {"state": "complete", "reels": [], "latestPublishedAt": None},
+                notify_fn=lambda to, subj, body: sent.append((to, subj, body)) or {"ok": True},
+            )
+            self.assertEqual(dry["notify"]["state"], "skipped")
+            self.assertEqual(sent, [])
+
+            real = auto_daily_bot.run_auto_daily(
+                root,
+                dry_run=False,
+                skip_token_check=True,
+                skip_deploy=True,
+                daily_runner_fn=lambda *a, **kw: {"state": "complete", "counts": {"processedPosts": 0, "candidatePhotos": 0, "skippedPosts": 0, "failedPosts": 0}},
+                reel_discover_fn=lambda *a, **kw: {"state": "complete", "reels": [], "latestPublishedAt": None},
+                cleanup_fn=lambda _r: {"removedDownloads": 0, "removedMediaMp4s": 0, "removedClipBatches": 0, "freedFormatted": "0.0 MB"},
+                notify_fn=lambda to, subj, body: sent.append((to, subj, body)) or {"ok": True, "messageId": "m1"},
+            )
+            self.assertEqual(real["notify"]["state"], "sent")
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0][0], "eggttball@muse.ai")
+            self.assertIn("[SunnyEgg 每日摘要]", sent[0][1])
 
 
 if __name__ == "__main__":

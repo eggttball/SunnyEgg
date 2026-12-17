@@ -24,6 +24,7 @@ from daily_watermark import TAIPEI, load_auto_state, max_iso_timestamp, save_aut
 import discover_reels
 import facebook_token
 import reel_pipeline
+import send_gmail
 import upload_youtube
 
 ROOT = SCRIPT_DIR.parent
@@ -218,6 +219,8 @@ def run_auto_daily(
     skip_photos: bool = False,
     skip_reels: bool = False,
     skip_token_check: bool = False,
+    skip_notify: bool = False,
+    notify_to: str | None = send_gmail.DEFAULT_TO,
     token_exchange_fn=None,
     daily_runner_fn=None,
     reel_discover_fn=None,
@@ -226,6 +229,7 @@ def run_auto_daily(
     sync_yt_fn=None,
     firebase_sync_fn=None,
     git_publish_fn=None,
+    notify_fn=None,
     progress_fn=None,
 ) -> dict:
     """Execute one full unattended daily cycle and return structured summary."""
@@ -528,6 +532,51 @@ def run_auto_daily(
         _atomic_write_text(runs_dir / "auto-daily-latest.json", json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
         _atomic_write_text(runs_dir / "auto-daily-latest.txt", summary_text + "\n")
 
+    # 8. Notify Muse AI Bot via least-privilege Gmail API (gmail.send)
+    notify_summary = {"state": "skipped", "to": notify_to, "message": "未寄送"}
+    if dry_run:
+        notify_summary = {"state": "skipped", "to": notify_to, "message": "試跑模式不寄送通知信"}
+    elif skip_notify or not notify_to:
+        notify_summary = {"state": "skipped", "to": notify_to, "message": "已略過通知信"}
+    else:
+        token_path = root / "data/gmail-oauth-token.json"
+        if notify_fn is None and not token_path.is_file():
+            notify_summary = {
+                "state": "not_authorized",
+                "to": notify_to,
+                "message": "尚未完成 Gmail OAuth 授權（請執行 .venv/bin/python scripts/send_gmail.py auth）",
+            }
+            log(f"  -> 略過寄信：{notify_summary['message']}")
+        else:
+            subject = f"[SunnyEgg 每日摘要] {now_taipei.strftime('%Y-%m-%d')}（{overall_state}）"
+            email_body = summary_text
+            cron_log = root / "data/runs/cron-daily.log"
+            if errors and cron_log.is_file():
+                try:
+                    tail_lines = cron_log.read_text(encoding="utf-8", errors="replace").splitlines()[-30:]
+                    if tail_lines:
+                        email_body += "\n\n--- cron-daily.log 最後 30 行 ---\n" + "\n".join(tail_lines)
+                except OSError:
+                    pass
+            try:
+                send_call = notify_fn or (
+                    lambda to_addr, subj, body: send_gmail.send_email(
+                        to_addr, subj, body, root=root, token_file=token_path, interactive=False
+                    )
+                )
+                send_res = send_call(notify_to, subject, email_body)
+                notify_summary = {
+                    "state": "sent",
+                    "to": notify_to,
+                    "messageId": send_res.get("messageId") if isinstance(send_res, dict) else None,
+                    "message": f"已寄送每日摘要至 {notify_to}",
+                }
+                log(f"  -> {notify_summary['message']}")
+            except Exception as err:
+                notify_summary = {"state": "failed", "to": notify_to, "message": f"寄信失敗：{err}"}
+                log(f"  -> {notify_summary['message']}")
+    summary["notify"] = notify_summary
+
     return summary
 
 
@@ -544,6 +593,8 @@ def main(argv=None) -> int:
     parser.add_argument("--skip-photos", action="store_true", help="略過照片抓取與辨識")
     parser.add_argument("--skip-reels", action="store_true", help="略過 Reels 抓取與處理")
     parser.add_argument("--skip-token-check", action="store_true", help="略過 FB Token 自動續期檢查")
+    parser.add_argument("--skip-notify", action="store_true", help="略過寄送每日摘要至 Muse 信箱")
+    parser.add_argument("--notify-to", default=send_gmail.DEFAULT_TO, help=f"每日摘要收件信箱（預設 {send_gmail.DEFAULT_TO}）")
     parser.add_argument("--json", action="store_true", help="以 JSON 格式輸出完整執行摘要")
     args = parser.parse_args(argv)
 
@@ -559,6 +610,8 @@ def main(argv=None) -> int:
         skip_photos=args.skip_photos,
         skip_reels=args.skip_reels,
         skip_token_check=args.skip_token_check,
+        skip_notify=args.skip_notify,
+        notify_to=args.notify_to,
         progress_fn=(None if args.json else (lambda msg: print(msg, file=sys.stderr, flush=True))),
     )
     if args.json:
