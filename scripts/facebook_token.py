@@ -44,8 +44,10 @@ MESSAGES = {
 
 
 class TokenError(ValueError):
-    def __init__(self, reason):
+    def __init__(self, reason, stage=None, details=None):
         self.reason = reason if reason in MESSAGES else 'remote'
+        self.stage = stage
+        self.details = details or {}
         super().__init__(MESSAGES[self.reason])
 
 
@@ -56,6 +58,16 @@ class NoRedirectHandler(HTTPRedirectHandler):
 
 # Fixed Graph endpoints and a replaceable network boundary for synthetic tests.
 urlopen = build_opener(NoRedirectHandler()).open
+
+
+@contextmanager
+def _stage(name):
+    try:
+        yield
+    except TokenError as error:
+        if error.stage is None:
+            error.stage = name
+        raise
 
 
 def _request(endpoint, fields, version, bearer=None):
@@ -261,7 +273,9 @@ def status(env_file, environ=None, now=None):
     environ = os.environ if environ is None else environ
     clock = _clock(now)
     settings = _settings(_snapshot(env_file), environ)
-    return _public(_debug(settings, settings['token']), clock)
+    with _stage('token_status'):
+        info = _debug(settings, settings['token'])
+    return _public(info, clock)
 
 
 def exchange(env_file, environ=None, now=None):
@@ -272,26 +286,40 @@ def exchange(env_file, environ=None, now=None):
     with _lock(Path(env_file)):
         snapshot = _snapshot(env_file)
         settings = _settings(snapshot, environ)
-        original = _debug(settings, settings['token'])
-        _user(original, clock)
+        with _stage('source_token_validation'):
+            original = _debug(settings, settings['token'])
+            _user(original, clock)
         if original['expires'] - clock >= LONG_LIVED_MIN:
             return {**_public(original, clock), 'state': 'already_long_lived'}
         # Meta documents this endpoint as GET. Secret query values stay internal;
         # redirects and all raw HTTP/Graph errors are rejected or masked.
-        body = _request('oauth/access_token', {'grant_type': 'fb_exchange_token', 'client_id': settings['app_id'],
-                                             'client_secret': settings['secret'], 'fb_exchange_token': settings['token']}, settings['version'])
-        token = body.get('access_token')
-        duration = _epoch(body.get('expires_in'))
-        if not _opaque(token) or not LONG_LIVED_MIN <= duration <= LONG_LIVED_MAX or body.get('token_type', 'bearer') != 'bearer':
-            raise TokenError('invalid_response')
-        returned = _debug(settings, token)
-        _user(returned, clock)
-        if returned['user_id'] != original['user_id'] or not set(original['scopes']).issubset(returned['scopes']):
-            raise TokenError('changed_identity')
-        remaining = returned['expires'] - clock
-        if not LONG_LIVED_MIN <= remaining <= LONG_LIVED_MAX or returned['expires'] <= original['expires'] or abs(remaining - duration) > 300:
-            raise TokenError('not_extended')
-        _persist(snapshot, token)
+        with _stage('exchange_api_response'):
+            body = _request('oauth/access_token', {'grant_type': 'fb_exchange_token', 'client_id': settings['app_id'],
+                                                 'client_secret': settings['secret'], 'fb_exchange_token': settings['token']}, settings['version'])
+        with _stage('exchange_access_token'):
+            token = body.get('access_token')
+            if not _opaque(token):
+                raise TokenError('invalid_response')
+        with _stage('exchange_expiry_value'):
+            duration = _epoch(body.get('expires_in'))
+        with _stage('exchange_expiry_range'):
+            if not LONG_LIVED_MIN <= duration <= LONG_LIVED_MAX:
+                raise TokenError('invalid_response', details={'expiresInSeconds': duration, 'expiresInDays': duration / DAY})
+        with _stage('exchange_token_type'):
+            if body.get('token_type', 'bearer') != 'bearer':
+                raise TokenError('invalid_response')
+        with _stage('exchanged_token_validation'):
+            returned = _debug(settings, token)
+            _user(returned, clock)
+        with _stage('identity_validation'):
+            if returned['user_id'] != original['user_id'] or not set(original['scopes']).issubset(returned['scopes']):
+                raise TokenError('changed_identity')
+        with _stage('expiry_validation'):
+            remaining = returned['expires'] - clock
+            if not LONG_LIVED_MIN <= remaining <= LONG_LIVED_MAX or returned['expires'] <= original['expires'] or abs(remaining - duration) > 300:
+                raise TokenError('not_extended')
+        with _stage('persist_token'):
+            _persist(snapshot, token)
         return {**_public(returned, clock), 'state': 'exchanged', 'updatedFile': snapshot['path'].name}
 
 
@@ -310,7 +338,12 @@ def main(argv=None, environ=None, now=None):
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         return 0 if result.get('valid') else 2
     except TokenError as error:
-        print(json.dumps({'state': 'error', 'reason': error.reason, 'message': str(error)}, ensure_ascii=False))
+        result = {'state': 'error', 'reason': error.reason, 'message': str(error)}
+        if error.stage is not None:
+            result['stage'] = error.stage
+        if error.details:
+            result['details'] = error.details
+        print(json.dumps(result, ensure_ascii=False))
         return 2
     except KeyboardInterrupt:
         print(json.dumps({'state': 'cancelled', 'message': MESSAGES['cancelled']}, ensure_ascii=False))

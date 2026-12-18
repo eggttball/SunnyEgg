@@ -136,6 +136,29 @@ class TokenTests(unittest.TestCase):
                         self.module.exchange(self.path, environ={}, now=NOW)
                 self.assertEqual(self.path.read_bytes(), CONTENTS)
 
+    def test_invalid_exchange_responses_report_safe_stage(self):
+        cases = [
+            ([debug(), {'token_type': 'bearer', 'expires_in': 60 * DAY}], 'exchange_access_token'),
+            ([debug(), {'access_token': NEW, 'token_type': 'bearer'}], 'exchange_expiry_value'),
+            ([debug(), {'access_token': NEW, 'expires_in': 10 * DAY}], 'exchange_expiry_range'),
+            ([debug(), {'access_token': NEW, 'expires_in': 60 * DAY, 'token_type': 'mac'}], 'exchange_token_type'),
+            (self.exchange_responses(debug(EPOCH + 60 * DAY, scopes=None)), 'exchanged_token_validation'),
+        ]
+        for responses, expected_stage in cases:
+            with self.subTest(stage=expected_stage):
+                output = io.StringIO()
+                with mock.patch.object(self.module, 'urlopen', side_effect=self.boundary(responses)), redirect_stdout(output):
+                    exit_code = self.module.main(['exchange', '--env-file', str(self.path)], environ={}, now=NOW)
+                self.assertEqual(exit_code, 2)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result['reason'], 'invalid_response')
+                self.assertEqual(result['stage'], expected_stage)
+                if expected_stage == 'exchange_expiry_range':
+                    self.assertEqual(result['details'], {'expiresInSeconds': 10 * DAY, 'expiresInDays': 10.0})
+                for private in (OLD, NEW, SECRET, '999'):
+                    self.assertNotIn(private, output.getvalue())
+                self.assertEqual(self.path.read_bytes(), CONTENTS)
+
     def test_any_exported_access_token_refuses_write_before_requests(self):
         for value in (OLD, '', 'OTHER_TOKEN'):
             with self.subTest(value=value):
