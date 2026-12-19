@@ -137,7 +137,7 @@ class AutoDailyBotTests(unittest.TestCase):
             )
             self.assertEqual(summary["state"], "complete")
             self.assertEqual(called["cleanup"], 1)  # cleanup checks downloads/media safely when nothing is pending
-            self.assertEqual(called["sync_yt"], 0)
+            self.assertEqual(called["sync_yt"], 1)
             self.assertEqual(called["fb_sync"], 0)
             self.assertTrue((root / "data/runs/auto-daily-latest.txt").is_file())
             self.assertTrue((root / "data/runs/auto-daily-latest.json").is_file())

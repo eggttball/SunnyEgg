@@ -362,6 +362,7 @@ async function extractReelTimestampsFromPage(page, targetReelIds, includePageFal
   return page.evaluate(({ ids, allowFallback }) => {
     const wanted = new Set(ids);
     const found = {};
+    const fallbackTimestamps = [];
     let budget = 60000, totalBytes = 0;
     const isValidUnix = ts => typeof ts === 'number' && Number.isFinite(ts) && ts >= 1500000000 && ts <= 4102444800;
 
@@ -394,9 +395,13 @@ async function extractReelTimestampsFromPage(page, targetReelIds, includePageFal
               found[cid] = new Date(ts * 1000).toISOString();
             }
           }
-          if (allowFallback && ids.length === 1 && !found[ids[0]] &&
-              ['Video', 'Story', 'ShortFormVideo', 'Feedback'].includes(value.__typename)) {
-            found[ids[0]] = new Date(ts * 1000).toISOString();
+          if (allowFallback && ids.length === 1) {
+            if (!found[ids[0]] && ['Video', 'Story', 'ShortFormVideo', 'Feedback'].includes(value.__typename)) {
+              found[ids[0]] = new Date(ts * 1000).toISOString();
+            }
+            if (ts <= Math.floor(Date.now() / 1000) + 86400) {
+              fallbackTimestamps.push(ts);
+            }
           }
         }
         for (const child of Object.values(value)) {
@@ -404,6 +409,11 @@ async function extractReelTimestampsFromPage(page, targetReelIds, includePageFal
         }
       }
       if (budget < 0) break;
+    }
+
+    if (allowFallback && ids.length === 1 && !found[ids[0]] && fallbackTimestamps.length > 0) {
+      const latestTs = Math.max(...fallbackTimestamps);
+      found[ids[0]] = new Date(latestTs * 1000).toISOString();
     }
 
     let metaPublished = null;
@@ -499,7 +509,7 @@ async function inspectReel(profile, value, loadPlaywright) {
   try {
     const page = context.pages()[0] || await context.newPage();
     await navigate(page, norm.sourceUrl);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2500);
     const stateCheck = await page.evaluate(() => {
       const text = document.body.innerText.slice(0, 6000);
       return {

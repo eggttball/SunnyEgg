@@ -390,10 +390,17 @@ def run_auto_daily(
                 next_pending_reels.append({**item, "reason": "youtube_quota_exceeded"})
                 continue
             try:
+                pub_date_for_run = item.get("publishedDate")
+                if not pub_date_for_run and reel_discover_fn is None:
+                    fallback_meta = discover_reels.probe_reel_browser(item["sourceUrl"], root=root)
+                    if fallback_meta and fallback_meta.get("publishedDate"):
+                        pub_date_for_run = fallback_meta["publishedDate"]
+                        item["publishedDate"] = fallback_meta["publishedDate"]
+                        item["publishedAt"] = fallback_meta.get("publishedAt")
                 res = pipeline_call(
                     item["sourceUrl"],
                     root=root,
-                    published_date=item.get("publishedDate"),
+                    published_date=pub_date_for_run,
                     no_browser=True,
                     dry_run=dry_run,
                     prompt_fn=_non_interactive_prompt,
@@ -455,12 +462,11 @@ def run_auto_daily(
         "gitPublish": {"pushed": False, "files": [], "message": "未執行推送"},
     }
     if not dry_run and not skip_deploy:
-        if uploaded_reels:
-            try:
-                deploy_summary["ytPlaylist"] = (sync_yt_fn or _run_sync_yt_playlist)(root)
-            except Exception as err:
-                deploy_summary["ytPlaylist"] = {"ok": False, "message": f"失敗：{err}"}
-                errors.append(f"YT 播放清單同步失敗：{err}")
+        try:
+            deploy_summary["ytPlaylist"] = (sync_yt_fn or _run_sync_yt_playlist)(root)
+        except Exception as err:
+            deploy_summary["ytPlaylist"] = {"ok": False, "message": f"失敗：{err}"}
+            errors.append(f"YT 播放清單同步失敗：{err}")
 
         if photos_summary["candidatePhotos"] > 0 or photos_summary["processedPosts"] > 0:
             try:
