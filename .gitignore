@@ -8,6 +8,8 @@ node_modules/
 __pycache__/
 *.py[cod]
 .DS_Store
+/scripts/queue.json
+/scripts/queue.tmp
 
 # Personal media, reference photos, browser profile, and processing state
 /data/*
