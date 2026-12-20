@@ -1540,10 +1540,15 @@ function formatYtDuration(seconds) {
 function selectYtVideo(item, autoplay = true) {
   if (!item?.id || !ui.ytReelPlayer || !ytPlaylistData?.id) return;
   ytSelectedVideoId = item.id;
+  const items = ytPlaylistData.items || [];
+  const idx = items.findIndex(entry => entry.id === item.id);
   const params = new URLSearchParams({
-    list: ytPlaylistData.id,
     rel: "0",
   });
+  // YouTube's embed player only loads the first 200 items of a playlist.
+  if (idx >= 0 && idx < 200) {
+    params.set("list", ytPlaylistData.id);
+  }
   if (autoplay) params.set("autoplay", "1");
   ui.ytReelPlayer.src = `https://www.youtube.com/embed/${encodeURIComponent(item.id)}?${params.toString()}`;
   ui.ytPlaylistList?.querySelectorAll(".yt-reel-item").forEach(button => {
