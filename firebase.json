@@ -24,6 +24,10 @@
             "value": "no-store"
           },
           {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
+          },
+          {
             "key": "Content-Security-Policy",
             "value": "default-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://sunnyegg.firebaseapp.com https://firestore.googleapis.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self'; frame-src https://sunnyegg.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
           }
