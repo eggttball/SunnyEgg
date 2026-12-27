@@ -468,21 +468,84 @@ def format_duration(seconds):
     return f"{minutes}:{secs:02d}"
 
 
-def extract_fallback_cover(video_path, output_path, width=386, height=684):
+def _frame_content_score(frame):
+    """Score frame visual richness while penalizing blank white/black transition frames."""
+    try:
+        import numpy as np
+    except ImportError:
+        return 0.0
+    gray = frame.mean(axis=2) if frame.ndim == 3 else frame
+    mean_val = float(np.mean(gray))
+    std_val = float(np.std(gray))
+    if mean_val > 235.0 or mean_val < 20.0:
+        return std_val * 0.05
+    return std_val
+
+
+def extract_fallback_cover(video_path, output_path, width=386, height=684, root=None, max_samples=24):
     try:
         import cv2
     except ImportError as error:
         raise PipelineError("無法擷取封面圖：缺少 OpenCV，請使用 .venv/bin/python 執行") from error
     capture = cv2.VideoCapture(str(video_path))
+    sampled_frames = []
     try:
         if not capture.isOpened():
             raise PipelineError(f"無法開啟影片擷取封面：{Path(video_path).name}")
-        ok, frame = capture.read()
-        if not ok or frame is None:
-            raise PipelineError(f"無法讀取影片影格：{Path(video_path).name}")
+        total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if total_frames > 1:
+            start_idx = min(total_frames - 1, max(1, int(total_frames * 0.08)))
+            end_idx = max(start_idx, int(total_frames * 0.92))
+            count = max(1, min(max_samples, end_idx - start_idx + 1))
+            if count == 1:
+                indices = [start_idx]
+            else:
+                step = (end_idx - start_idx) / float(count - 1)
+                indices = sorted({min(total_frames - 1, max(0, int(round(start_idx + i * step)))) for i in range(count)})
+            for idx in indices:
+                capture.set(cv2.CAP_PROP_POS_FRAMES, idx)
+                ok, frame = capture.read()
+                if ok and frame is not None:
+                    sampled_frames.append(frame)
+        if not sampled_frames:
+            capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ok, frame = capture.read()
+            if not ok or frame is None:
+                raise PipelineError(f"無法讀取影片影格：{Path(video_path).name}")
+            sampled_frames.append(frame)
     finally:
         capture.release()
-    recognize_module.save_cover_image(cv2, frame, output_path, width=width, height=height)
+
+    best_frame = None
+    # Prefer the highest-scoring frame containing the target child when references & models are available.
+    if root is not None and len(sampled_frames) > 0:
+        try:
+            ref_paths, models = recognize_module.check_inputs(Path(root))
+            engine = recognize_module.FaceEngine(models)
+            refs = []
+            for path in ref_paths:
+                faces = engine.describe_file(path)
+                if len(faces) == 1:
+                    refs.append(faces[0])
+            if refs:
+                best_face_score = None
+                for frame in sampled_frames:
+                    feats = engine.describe(frame)
+                    if not feats:
+                        continue
+                    score, _ = recognize_module.match_features(feats, refs)
+                    if score is None:
+                        continue
+                    weighted = score * (1.0 if _frame_content_score(frame) > 15.0 else 0.25)
+                    if best_face_score is None or weighted > best_face_score:
+                        best_face_score = weighted
+                        best_frame = frame
+        except Exception:
+            best_frame = None
+
+    if best_frame is None:
+        best_frame = max(sampled_frames, key=_frame_content_score)
+    recognize_module.save_cover_image(cv2, best_frame, output_path, width=width, height=height)
 
 
 def atomic_write_bytes(path, content):
@@ -869,7 +932,7 @@ def run_pipeline(
         gitignore_updated = False
         if action == "added":
             if not temp_cover.is_file():
-                extract_fallback_cover(upload_video_path, temp_cover, width=COVER_SIZE[0], height=COVER_SIZE[1])
+                extract_fallback_cover(upload_video_path, temp_cover, width=COVER_SIZE[0], height=COVER_SIZE[1], root=root)
             cover_dest = root / f"data/videos/reel-preview-{reel_id}.png"
             install_cover_image(temp_cover, cover_dest)
             cover_installed_path = str(cover_dest)

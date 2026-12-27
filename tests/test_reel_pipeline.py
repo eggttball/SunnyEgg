@@ -489,6 +489,21 @@ class ReelPipelineTests(unittest.TestCase):
             self.assertIsNotNone(found)
             self.assertEqual(found[0].name, "merged-candidate.mp4")
 
+    def test_frame_content_score_penalizes_blank_white_and_black_transitions(self):
+        import numpy as np
+        white_frame = np.full((120, 80, 3), 252, dtype=np.uint8)
+        white_frame[10:12, :, :] = 40  # thin transition streaks
+        black_frame = np.full((120, 80, 3), 8, dtype=np.uint8)
+        rich_frame = np.zeros((120, 80, 3), dtype=np.uint8)
+        rich_frame[:60, :, :] = 70
+        rich_frame[60:, :, :] = 190
+
+        white_score = reel_pipeline._frame_content_score(white_frame)
+        black_score = reel_pipeline._frame_content_score(black_frame)
+        rich_score = reel_pipeline._frame_content_score(rich_frame)
+        self.assertGreater(rich_score, white_score)
+        self.assertGreater(rich_score, black_score)
+
 
 if __name__ == "__main__":
     unittest.main()

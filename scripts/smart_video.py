@@ -777,6 +777,18 @@ class SmartVideoEngine:
 
         best_cover_score: Optional[float] = None
         best_cover_frame = None
+        # Keep only the best frame per track so cover selection can filter to confirmed tracks.
+        track_cover_best: dict[int, tuple[float, float, TrackState, object]] = {}
+
+        def _record_cover_candidate(tr: Optional[TrackState], ts: float, metric: float, img) -> None:
+            if cover_output is None:
+                return
+            if tr is None:
+                return
+            key = id(tr)
+            prev = track_cover_best.get(key)
+            if prev is None or metric > prev[0]:
+                track_cover_best[key] = (metric, ts, tr, img.copy())
         best_face_score: Optional[float] = None
         total_face_count = 0
 
@@ -910,16 +922,14 @@ class SmartVideoEngine:
                         )
                         if not neg_vetoed:
                             best_face_score = max(best_face_score, pos_score) if best_face_score is not None else pos_score
-                        if cover_output is not None and not neg_vetoed and pos_score >= face_threshold:
-                            cover_metric = pos_score * min(1.0, fsize / 80.0) * det_score
-                            if best_cover_score is None or cover_metric > best_cover_score:
-                                best_cover_score = cover_metric
-                                best_cover_frame = frame.copy()
-
                         tid = associate_face_to_tracks((fx1, fy1, fx2, fy2), track_boxes)
-                        if tid is not None and tid in current_shot.tracks:
+                        matched_tr = current_shot.tracks[tid] if (tid is not None and tid in current_shot.tracks) else None
+                        if cover_output is not None and not neg_vetoed and pos_score >= face_threshold and matched_tr is not None:
+                            cover_metric = pos_score * min(1.0, fsize / 80.0) * det_score
+                            _record_cover_candidate(matched_tr, timestamp, cover_metric, frame)
+                        if matched_tr is not None:
                             matched_tracks_this_frame.add(tid)
-                            current_shot.tracks[tid].face_samples.append(
+                            matched_tr.face_samples.append(
                                 FaceSample(
                                     time=timestamp,
                                     bbox=(fx1, fy1, fx2, fy2),
@@ -973,9 +983,7 @@ class SmartVideoEngine:
                                 best_face_score = max(best_face_score, pos_score) if best_face_score is not None else pos_score
                             if cover_output is not None and not neg_vetoed and pos_score >= face_threshold:
                                 cover_metric = pos_score * min(1.0, fsize / 80.0) * det_score
-                                if best_cover_score is None or cover_metric > best_cover_score:
-                                    best_cover_score = cover_metric
-                                    best_cover_frame = frame.copy()
+                                _record_cover_candidate(tr, timestamp, cover_metric, frame)
                             tr.face_samples.append(
                                 FaceSample(
                                     time=timestamp,
@@ -1029,6 +1037,29 @@ class SmartVideoEngine:
             else 0
         )
         segments = build_smart_segments(shots, duration, padding=padding, same_shot_gap=gap)
+
+        if cover_output is not None:
+            def _in_segments(ts: float) -> bool:
+                return any(float(seg["start"]) <= ts <= float(seg["end"]) for seg in segments)
+
+            def _in_track_window(tr: TrackState, ts: float) -> bool:
+                if tr.confirmed_start is not None and tr.confirmed_end is not None:
+                    return tr.confirmed_start <= ts <= tr.confirmed_end
+                return True
+
+            confirmed_entries = [
+                entry for entry in track_cover_best.values()
+                if entry[2].status in ("face_confirmed", "reid_confirmed")
+            ]
+            strict_entries = [
+                entry for entry in confirmed_entries
+                if _in_track_window(entry[2], entry[1]) and _in_segments(entry[1])
+            ]
+            chosen_pool = strict_entries or confirmed_entries
+            if chosen_pool:
+                best_cover_score, _, _, best_cover_frame = max(chosen_pool, key=lambda e: e[0])
+            else:
+                best_cover_frame = None
 
         if cover_output is not None and best_cover_frame is not None:
             save_cover_image(self.cv, best_cover_frame, Path(cover_output), width=cover_size[0], height=cover_size[1])
